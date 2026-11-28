@@ -187,7 +187,7 @@ import "./inactive-effect-cleanup.js";
 import "./hit-effect-reapply.js";
 import "./reactive-automation.js";
 import "./monster-auras.js";
-import {getRegionSpellTable,resolveRegionTriggerActivity,buildRegionDamageSpellData} from "./region-library.js";
+import {getRegionSpellTable,resolveRegionTriggerActivity,isRegionInitialActivity,buildRegionDamageSpellData,usesInitialRegionSaves} from "./region-library.js";
 // ============================================================
 // Ugmuls 5.5e Automation
 // Installed module version is reported at ready from module metadata.
@@ -206,10 +206,10 @@ import {getRegionSpellTable,resolveRegionTriggerActivity,buildRegionDamageSpellD
 const MODULE_ID = "ugmuls-5-5e-automation";
 const SETTING_KEY = "spellTable";
 
-import { appendSharedTarget, createEventQueue, describeTarget, getSharedCardKey, mergeTargets, isEligibleTarget, regionEffectDispositions, resolveRegionCaster }
+import { appendSharedTarget, createEventQueue, describeTarget, getSharedCardKey, hostileDisposition, mergeTargets, isEligibleTarget, regionEffectDispositions, resolveRegionCaster }
     from "./shared-activity-card.js";
 import { MOVEMENT_EVENTS, recordMovementDamage, registerMovementDamageHooks } from "./movement-damage.js";
-import { resolveRegionEffect } from "./starter-spells.js";
+import { ensureGuardianSlowSource, resolveRegionEffect } from "./starter-spells.js";
 import { promptTargetSave, registerSavePromptHooks } from "./save-prompts.js";
 
 const sharedCardHistory = new Map();
@@ -607,6 +607,17 @@ async function executeRegionEvent({
     const packMovement = event.name === "conjuredAnimalsMove" &&
         region.flags?.[MODULE_ID]?.conjuredAnimalsToken === event.data?.pack &&
         (spell.identifier ?? spell.system?.identifier) === "conjure-animals";
+    const cast = event.data?.initialCast;
+    const castActivity = cast?.getAssociatedActivity?.();
+    const initialCast = cast && cast.author?.id===game.user.id &&
+        game.messages.get(cast.id)===cast &&
+        (game.user.isGM||spell.actor?.testUserPermission?.(game.user,"OWNER")) &&
+        usesInitialRegionSaves(castActivity,config) && castActivity.item?.uuid===spell.uuid &&
+        !cast.getFlag?.(MODULE_ID,"targetsConfirmationPending") &&
+        !cast.getFlag?.(MODULE_ID,"targetsConfirmationCanceled") &&
+        cast.system.targets?.some(target=>target.token===targetDoc.uuid) &&
+        targetDoc.testInsideRegion(region);
+    if(cast&&!initialCast)return;
 
     // The caster runs normal activities on their own actor. GM-only document
     // setup and movement accounting remain separate from activity execution.
@@ -617,7 +628,7 @@ async function executeRegionEvent({
     // activity execution on the active GM; prompt routing still selects owners.
     const executor = region.flags?.[MODULE_ID]?.guardianToken ? game.users?.activeGM
         : !trigger.movementDamage && casterCanUse ? casterUser : game.users?.activeGM;
-    if (executor ? executor.id !== game.user.id : !game.user.isGM) return;
+    if (!initialCast&&(executor ? executor.id !== game.user.id : !game.user.isGM)) return;
 
     if (
         trigger.movementDamage
@@ -674,7 +685,10 @@ async function executeRegionEvent({
     // TARGETING
     // --------------------------------------------------------
 
-    if (
+    if(config.initialRegionSaves&&(initialCast||trigger.targeting==="hostilesOnly")){
+        const source=await resolveRegionCaster(region,spell);
+        if(!source||source.uuid===targetDoc.uuid||targetDoc.disposition!==hostileDisposition(source))return;
+    } else if (
         !passesTargeting(
             trigger.targeting,
             casterToken,
@@ -768,7 +782,8 @@ async function executeRegionEvent({
     }
 
 
-    const sharedKey = getSharedCardKey(trigger, spell, region, event, game.combat);
+    const sharedKey = getSharedCardKey(trigger, spell, region, event, game.combat) ??
+        (initialCast&&trigger.shareCardPerTurn ? JSON.stringify([cast.id,region.uuid,trigger.id]) : null);
     const sharedMessage = sharedKey
         ? game.messages.get(sharedCardHistory.get(sharedKey)) ??
             latestIndexedMessage("sharedCardKeys",sharedKey)
@@ -1026,7 +1041,7 @@ Hooks.once("ready", () => {
         for (const trigger of config.triggers ?? []) {
             if (!trigger.shareCardPerTurn || trigger.movementDamage) continue;
             for (const region of results.templates) {
-                if(resolveRegionTriggerActivity(trigger,spell,region)?.id!==activity.id&&!trigger.initialActivityIds?.includes(activity.id))continue;
+                if(!isRegionInitialActivity(trigger,activity,region))continue;
                 const key = getSharedCardKey(trigger, spell, region, event, game.combat);
                 if (!key) continue;
                 if(trigger.shareInitialCard!==false){sharedCardHistory.set(key, message.id);sharedCardKeys.push(key);}
@@ -1075,6 +1090,29 @@ Hooks.once("ready", () => {
                 }
             }
         }).catch(err => console.error("Ugmuls 5.5e Automation | Confirmed target registration failed:", err));
+    });
+
+    Hooks.on("ugmuls55eAutomation.targetsConfirmed", (message,activity,regions=[]) => {
+        const spell=activity?.item;
+        const config=spell&&getRegionSpellTable()[spell.name];
+        if(!regions.length||message.author?.id!==game.user.id||!usesInitialRegionSaves(activity,config))return;
+        const triggers=(config.triggers??[]).filter(trigger=>trigger.enabled!==false&&trigger.events?.includes("tokenEnter")&&!trigger.movementDamage);
+        const combat=game.combat;
+        const event={name:"tokenEnter",data:{initialCast:message,combat,round:combat?.round,turn:combat?.turn}};
+        enqueueRegionEvent(async()=>{
+            for(const descriptor of message.system.targets??[]){
+                const token=await fromUuid(descriptor.token);
+                const region=token&&regions.find(region=>region.flags?.dnd5e?.item===spell.uuid&&token.testInsideRegion(region));
+                if(!region)continue;
+                for(const trigger of triggers){
+                    if(resolveRegionTriggerActivity(trigger,spell,region)?.type!=="save")continue;
+                    await executeRegionEvent({event:{...event,data:{...event.data,token}},region,triggerId:trigger.id});
+                }
+            }
+        }).catch(err=>{
+            console.error("Ugmuls 5.5e Automation | Initial Region saves failed:",err);
+            ui.notifications.error("Could not start saves for the area cast. Check F12 console.");
+        });
     });
 
     console.log("Ugmuls 5.5e Automation | Installing Region hook");
@@ -1169,12 +1207,11 @@ Hooks.once("ready", () => {
 
 
             const configuredRegionEffects = Array.isArray(config.regionEffects) ? config.regionEffects : [];
-            const regionEffects = await globalThis.Ugmuls55eAutomationSanctuary?.regionEffects?.(config,item,configuredRegionEffects) ?? configuredRegionEffects;
 
 
             if (
                 !triggers.length &&
-                !regionEffects.length
+                !configuredRegionEffects.length
             ) {
 
                 console.warn(
@@ -1218,6 +1255,7 @@ Hooks.once("ready", () => {
                 }
                 const caster=await resolveRegionCaster(region,item);
                 const effectDispositions=regionEffectDispositions(config,caster);
+                const regionEffects = await globalThis.Ugmuls55eAutomationSanctuary?.regionEffects?.(config,item,configuredRegionEffects,region) ?? configuredRegionEffects;
 
 
                 // =================================================
@@ -1513,6 +1551,9 @@ await globalThis.Ugmuls55eAutomation.handleRegionEvent({
 
                         effect =
                             await resolveRegionEffect(regionEffect, item, fromUuid);
+                        if (!effect && effectDispositions !== null) {
+                            effect = await ensureGuardianSlowSource(regionEffect, item);
+                        }
 
                     }
 
@@ -1566,8 +1607,15 @@ await globalThis.Ugmuls55eAutomation.handleRegionEvent({
                         if(!alreadyAttached.getFlag(MODULE_ID,"managedRegionEffect"))await alreadyAttached.setFlag(MODULE_ID,"managedRegionEffect",true);
                         if(effectDispositions!==null) {
                             const previous=[...(alreadyAttached.system.dispositions??[])].sort();
+                            const changes={};
                             if(JSON.stringify(previous)!==JSON.stringify([...effectDispositions].sort()))
-                                await alreadyAttached.update({"system.dispositions":effectDispositions});
+                                changes["system.dispositions"]=effectDispositions;
+                            const replaceSource=regionEffect.replaceSource||
+                                (regionEffect.effectName&&!regionEffect.effectUuid&&effect.compendium)||
+                                effect.getFlag?.(MODULE_ID,"guardianSlowSource");
+                            if(replaceSource&&!Array.from(alreadyAttached.system.effects??[]).includes(effect.uuid))
+                                changes["system.effects"]=[effect.uuid];
+                            if(Object.keys(changes).length)await alreadyAttached.update(changes);
                         } else await alreadyAttached.update({disabled:true});
                         continue;
                     }

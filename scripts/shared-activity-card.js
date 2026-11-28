@@ -127,9 +127,14 @@ export function regionEffectDispositions(config,caster) {
     if(!modes.length||modes.includes("everyone"))return [];
     const document=caster?.document??caster;
     if(typeof document?.disposition!=="number")return null;
+    if(config?.regionEffectTargeting==="hostilesOnly")return [hostileDisposition(document)];
     const dispositions=[CONST.TOKEN_DISPOSITIONS.HOSTILE,CONST.TOKEN_DISPOSITIONS.NEUTRAL,CONST.TOKEN_DISPOSITIONS.FRIENDLY];
     return dispositions.filter(disposition=>modes.some(mode=>mode==="friendliesOnly"?disposition===document.disposition:
         ["hostilesOnly","excludeFriendlies"].includes(mode)&&disposition!==document.disposition));
+}
+export function hostileDisposition(token) {
+    const {HOSTILE,FRIENDLY}=CONST.TOKEN_DISPOSITIONS;
+    return token.disposition===HOSTILE?FRIENDLY:HOSTILE;
 }
 export async function resolveRegionCaster(region,item=null) {
     const uuid=region.flags?.dnd5e?.origin;

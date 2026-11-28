@@ -1,5 +1,5 @@
-import {getRegionSpellTable} from "./region-library.js";
-import { describeTarget, isEligibleTarget, isEligibleHealingTarget } from "./shared-activity-card.js";
+import {getRegionSpellTable,usesInitialRegionSaves} from "./region-library.js";
+import { describeTarget, isEligibleTarget, isEligibleHealingTarget, resolveRegionCaster } from "./shared-activity-card.js";
 const MODULE_ID = "ugmuls-5-5e-automation";
 const DIAGNOSTIC_REVISION = "2026-10-08-confirmation-3";
 const handled = new Set();
@@ -11,6 +11,8 @@ export function excludesIntimidatingCaster(activity,token){
 }
 
 export function automaticTargetMode(activity, config) {
+    if(config?.initialRegionSaves&&config.enabled!==false&&
+        (activity.name==="Cast and Save"||usesInitialRegionSaves(activity,config)))return "hostilesOnly";
     if(globalThis.Ugmuls55eAutomationChannelDivinity?.kind(activity)==='turn')return "undeadOnly";
     if(globalThis.Ugmuls55eAutomationWarping?.isActivity?.(activity))return "excludeSelf";
     if((activity.item?.identifier??activity.item?.system?.identifier)==="arms-of-hadar"&&activity.target?.template?.type)return "excludeSelf";
@@ -39,9 +41,9 @@ export function allowsAutomaticTarget(token, caster, mode) {
     if (!caster) return false;
     if (mode === "self") return token.uuid === caster.uuid;
     if (mode === "excludeSelf") return token.uuid !== caster.uuid;
-    const friendly = CONST.TOKEN_DISPOSITIONS.FRIENDLY, hostile = CONST.TOKEN_DISPOSITIONS.HOSTILE;
+    const {FRIENDLY,HOSTILE}=CONST.TOKEN_DISPOSITIONS;
     if (mode === "hostilesOnly") return token.uuid !== caster.uuid &&
-        token.disposition === (caster.disposition === hostile ? friendly : hostile);
+        token.disposition === (caster.disposition === HOSTILE ? FRIENDLY : HOSTILE);
     if (mode === "excludeFriendlies") return token.uuid !== caster.uuid && token.disposition !== caster.disposition;
     if (mode === "friendliesOnly") return token.disposition === caster.disposition;
     return true;
@@ -217,6 +219,11 @@ export class TargetConfirmation extends foundry.applications.api.ApplicationV2 {
         const selected=this.isEnhancedNecromancy?[...new Map([...this.castTargets,...game.user.targets].map(t=>[(t.document??t).uuid,t])).values()]:this.isTwinned?[...new Map([...this.castTargets,...this.twinnedTargets.values()].map(t=>[(t.document??t).uuid,t])).values()]:this.canChooseTargets?Array.from(game.user.targets):this.castTargets;
         for (const token of selected) {
             const activity=this.activityForMetamagic(),searing=globalThis.Ugmuls55eAutomationSearing;
+            if(this.initialRegionCaster){
+                const document=token.document??token;
+                if(!allowsAutomaticTarget(document,this.initialRegionCaster,"hostilesOnly")||
+                    !this.castRegions.some(region=>document.testInsideRegion(region)))continue;
+            }
             if(this.isEnhancedNecromancy){if(globalThis.Ugmuls55eAutomationReaper.target(activity,token))targets.push(token);continue;}
             if(globalThis.Ugmuls55eAutomationChannelDivinity?.target(activity,token)===false)continue;
             if(searing?.isActivity(activity)&&!searing.validateTargets(activity,this.message,[describeTarget(token.document??token)]).length){if(this.canChooseTargets)token.setTarget(false,{user:game.user,releaseOthers:false});continue;}
@@ -254,7 +261,8 @@ export function prepareAreaConfirmation(activity, usage, dialog, message) {
             regionFollowUp: Boolean(message.data?.flags?.[MODULE_ID]?.regionTriggered)
         }));
     }
-    if ((!requiresTargetConfirmation(activity)&&(!game.settings.get(MODULE_ID,"confirmAreaTargets")||!["spell","feat"].includes(activity.item?.type)||!activity.target?.template?.type))||
+    const initialRegionSaves=activity.name==="Cast Spell"&&usesInitialRegionSaves(activity,getRegionSpellTable()?.[activity.item?.name]);
+    if ((!initialRegionSaves&&!requiresTargetConfirmation(activity)&&(!game.settings.get(MODULE_ID,"confirmAreaTargets")||!["spell","feat"].includes(activity.item?.type)||!activity.target?.template?.type))||
         message.data?.flags?.[MODULE_ID]?.regionTriggered) return;
     message.data ??= {};
     message.data.flags ??= {};
@@ -267,6 +275,8 @@ export function prepareAreaConfirmation(activity, usage, dialog, message) {
 export async function confirmCastTargets(activity, usage, results) {
     const message = results?.message;
     if(isCastFollowup(message,activity))return;
+    const config = activity.name==="Cast Spell"?getRegionSpellTable()?.[activity.item?.name]:null;
+    const initialRegionSaves = config?.initialRegionSaves&&usesInitialRegionSaves(activity,config);
     console.info("Ugmuls 5.5e Automation | Area targeting post-use", JSON.stringify({
         revision: DIAGNOSTIC_REVISION, user: game.user.id, activity: activity.name,
         card: message?.id ?? null, author: message?.author?.id ?? null,
@@ -278,7 +288,7 @@ export async function confirmCastTargets(activity, usage, results) {
     if (!message.getFlag?.(MODULE_ID, "targetsConfirmationPending")) {
         // Other casting flows may not preserve the pre-use marker. Actual
         // newly created Regions still require target collection before rolling.
-        if (!requiresTargetConfirmation(activity)&&(!game.settings.get(MODULE_ID,"confirmAreaTargets")||!["spell","feat"].includes(activity.item?.type)||!results.templates?.length))return;
+        if (!initialRegionSaves&&!requiresTargetConfirmation(activity)&&(!game.settings.get(MODULE_ID,"confirmAreaTargets")||!["spell","feat"].includes(activity.item?.type)||!results.templates?.length))return;
         pendingCards.add(message.id); // Block local damage before the server acknowledges flags.
         await message.update({ [`flags.${MODULE_ID}.targetsConfirmationPending`]: true });
     }
@@ -289,14 +299,15 @@ export async function confirmCastTargets(activity, usage, results) {
         return;
     }
     await new Promise(resolve => setTimeout(resolve, 0)); // Let Region geometry finish preparation.
-    const origin = results.templates?.[0]?.flags?.dnd5e?.origin;
-    const caster = origin ? await fromUuid(origin) : activity.getUsageToken?.();
-    const config = getRegionSpellTable()?.[activity.item.name];
-    const mode = automaticTargetMode(activity, config);
+    const regions = results.templates ?? [];
+    const origin = regions[0]?.flags?.dnd5e?.origin;
+    const caster = initialRegionSaves&&regions.length ? await resolveRegionCaster(regions[0],activity.item)
+        : origin ? await fromUuid(origin) : activity.getUsageToken?.();
+    const mode = automaticTargetMode(activity, config??getRegionSpellTable()?.[activity.item.name]);
     const targets = results.templates?.length?collectAreaTargets(canvas.tokens.placeables.map(token => token.document), results.templates, caster?.document ?? caster, mode,activity.type==="heal",excludesMonsterAreaSource(activity)):Array.from(game.user.targets,token=>token.document??token);
     if(!requiresTargetConfirmation(activity)) {
         canvas.tokens.setTargets(targets.map(token=>token.id));
-        await finishConfirmedCast(activity,message,targets.map(describeTarget));
+        await finishConfirmedCast(activity,message,targets.map(describeTarget),regions);
         return;
     }
     console.log("Ugmuls 5.5e Automation | Opening target confirmation", {
@@ -305,7 +316,7 @@ export async function confirmCastTargets(activity, usage, results) {
     const banneret=globalThis.Ugmuls55eAutomationBanneret;
     if(!banneret?.isActivity(activity))canvas.tokens.setTargets(targets.map(token => token.id));
     let confirmed;
-    try { if(globalThis.Ugmuls55eAutomationPreserveLife?.isActivity(activity))confirmed=await globalThis.Ugmuls55eAutomationPreserveLife.chooseTargets(activity,message,caster,results.templates??[]);else if(globalThis.Ugmuls55eAutomationCavalcade?.isActivity(activity))confirmed=await globalThis.Ugmuls55eAutomationCavalcade.chooseTargets(activity,message,caster,results.templates??[]);else if(globalThis.Ugmuls55eAutomationLandsAid?.isActivity(activity))confirmed=await globalThis.Ugmuls55eAutomationLandsAid.chooseTargets(activity,message,caster,results.templates??[]);else if(banneret?.isActivity(activity))confirmed=await banneret.chooseTargets(activity,message,caster,results.templates??[]);else {const chooser=new TargetConfirmation(message);chooser.castRegions=results.templates??[];confirmed = await chooser.choose();} }
+    try { if(globalThis.Ugmuls55eAutomationPreserveLife?.isActivity(activity))confirmed=await globalThis.Ugmuls55eAutomationPreserveLife.chooseTargets(activity,message,caster,results.templates??[]);else if(globalThis.Ugmuls55eAutomationCavalcade?.isActivity(activity))confirmed=await globalThis.Ugmuls55eAutomationCavalcade.chooseTargets(activity,message,caster,results.templates??[]);else if(globalThis.Ugmuls55eAutomationLandsAid?.isActivity(activity))confirmed=await globalThis.Ugmuls55eAutomationLandsAid.chooseTargets(activity,message,caster,results.templates??[]);else if(banneret?.isActivity(activity))confirmed=await banneret.chooseTargets(activity,message,caster,results.templates??[]);else {const chooser=new TargetConfirmation(message);chooser.castRegions=regions;if(initialRegionSaves)chooser.initialRegionCaster=caster;confirmed = await chooser.choose();} }
     catch (err) {
         if(await globalThis.Ugmuls55eAutomationPendingCast?.cancel(message)){pendingCards.delete(message.id);throw err;}
         await message.update({ [`flags.${MODULE_ID}.targetsConfirmationPending`]: false,
@@ -320,15 +331,18 @@ export async function confirmCastTargets(activity, usage, results) {
         pendingCards.delete(message.id);
         return;
     }
-    await finishConfirmedCast(activity, message, confirmed);
+    await finishConfirmedCast(activity, message, confirmed, regions);
 }
 
-export async function finishConfirmedCast(activity, message, targets) {
+export async function finishConfirmedCast(activity, message, targets, regions=[]) {
     if(message.getFlag?.(MODULE_ID,'enhancedNecromancy'))activity=message.getAssociatedActivity?.({scaled:true})??activity;
     if(message.getFlag?.(MODULE_ID,"metamagic")?.twinned)activity=message.getAssociatedActivity?.({scaled:true})??activity;
     const eligible = [],tokens=[];
+    const initialRegionSaves=activity.name==="Cast Spell"&&usesInitialRegionSaves(activity,getRegionSpellTable()?.[activity.item?.name]);
+    const caster=initialRegionSaves&&regions.length?await resolveRegionCaster(regions[0],activity.item):null;
     for (const descriptor of targets) {
         const token = await fromUuid(descriptor.token);
+        if(initialRegionSaves&&regions.length&&(!token||!allowsAutomaticTarget(token,caster,"hostilesOnly")||!regions.some(region=>token.testInsideRegion(region))))continue;
         if(excludesIntimidatingCaster(activity,token)||globalThis.Ugmuls55eAutomationChannelDivinity?.target(activity,token)===false)continue;
         if(globalThis.Ugmuls55eAutomationWarping?.isActivity?.(activity)){const source=activity.getUsageToken?.();if(token?.uuid===(source?.document??source)?.uuid)continue;}
         if(activity.item?.identifier==="entangle"&&token?.actor?.uuid===activity.actor?.uuid)continue;
@@ -338,7 +352,7 @@ export async function finishConfirmedCast(activity, message, targets) {
     const banneret=globalThis.Ugmuls55eAutomationBanneret;
     if(banneret?.isActivity(activity))targets=banneret.validateTargets(activity,activity.getUsageToken?.()??message.getAssociatedToken?.(),targets);
     targets=globalThis.Ugmuls55eAutomationReaper?.validateTargets(activity,targets)??targets;
-    if(activity.target?.affects?.choice!==true||globalThis.Ugmuls55eAutomationReaper?.needsTargets(activity))globalThis.canvas?.tokens?.setTargets?.(tokens.map(token=>token.id));
+    if(initialRegionSaves||activity.target?.affects?.choice!==true||globalThis.Ugmuls55eAutomationReaper?.needsTargets(activity))globalThis.canvas?.tokens?.setTargets?.(tokens.map(token=>token.id));
     if (message._targetState) { message._targetState.mode = "targeted"; message._targetState.checked?.clear?.(); }
     await message.update({ "system.targets": targets });
     if(!message.getFlag?.(MODULE_ID,"regionPlacementOnly"))for(const target of targets){const token=await fromUuid(target.token);if(token)await globalThis.Ugmuls55eAutomationMetamagic?.carefulSave(message,token);}
@@ -346,7 +360,7 @@ export async function finishConfirmedCast(activity, message, targets) {
         [`flags.${MODULE_ID}.targetsConfirmationCanceled`]: false });
     if(!targets.length&&message.getFlag?.(MODULE_ID,"sculptSpells")?.protected?.length)await globalThis.Ugmuls55eAutomationPendingCast?.commit(message);
     pendingCards.delete(message.id);
-    Hooks.callAll("ugmuls55eAutomation.targetsConfirmed", message);
+    Hooks.callAll("ugmuls55eAutomation.targetsConfirmed", message, activity, regions);
     if(message.getFlag?.(MODULE_ID,"regionPlacementOnly"))return;
     if(activity.type==="attack"&&message.getFlag?.(MODULE_ID,"resumeAreaDamage")!==false&&targets.length){
         const scaled=message.getAssociatedActivity?.({scaled:true})??activity;

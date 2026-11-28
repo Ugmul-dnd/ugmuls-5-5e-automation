@@ -8,7 +8,7 @@ export const STARTER_SPELLS = {
         ], regionEffects: []
     },
     "Spirit Guardians": {
-        triggers: [{ name: "Entry and end-turn save", activity: "Cast and Save", events: ["tokenEnter", "tokenTurnEnd"],
+        triggers: [{ name: "Entry and end-turn save", activity: "Spirit Guardians Save", preserveCastScaling: true, events: ["tokenEnter", "tokenTurnEnd"],
             targeting: "hostilesOnly", oncePerTurn: true, shareCardPerTurn: true }], regionEffects: []
     },
     "Moonbeam": {
@@ -49,9 +49,45 @@ export function addStartingSpells(table, randomID) {
     return { table: result, added };
 }
 
+const phbRegionEffects = {
+    "aura-of-life": ["Aura of Life", "phbeffAuraLife00"],
+    "storm-of-radiance": ["Senses Overwhelmed", "phbeffSensesOver"]
+};
+
 export async function resolveRegionEffect(config, item, fromUuid) {
-    // Starter recipes resolve against the actual caster's spell, never against
-    // another world's actor or paid-compendium UUID.
-    if (config.effectName) return item.effects?.find(effect => effect.name === config.effectName) ?? null;
+    if (config.effectName) {
+        const embedded = item.effects?.find(effect => effect.name === config.effectName);
+        if (embedded) return embedded;
+        if (config.effectUuid) return await fromUuid(config.effectUuid);
+        const source = phbRegionEffects[item.identifier ?? item.system?.identifier];
+        // Older spell copies embed these effects. PHB 3 supplies standalone sources.
+        if (source?.[0] === config.effectName)
+            return await fromUuid(`Compendium.dnd-players-handbook.effects.ActiveEffect.${source[1]}`);
+        return null;
+    }
     return config.effectUuid ? await fromUuid(config.effectUuid) : null;
+}
+
+const guardianSlowSources = new Map();
+export async function ensureGuardianSlowSource(config, item) {
+    if (config.enabled === false || config.effectUuid || config.effectName !== "Half Speed" ||
+        (item.identifier ?? item.system?.identifier) !== "spirit-guardians" ||
+        !item.actor || !item.isOwner) return null;
+    const existing = item.effects?.find(effect => effect.name === config.effectName);
+    if (existing) return existing;
+    if (guardianSlowSources.has(item.uuid)) return guardianSlowSources.get(item.uuid);
+    // The current PHB spell no longer supplies this effect. The Region
+    // applies and removes copies of this non-transferring source.
+    const pending = item.createEmbeddedDocuments("ActiveEffect", [{
+        name: config.effectName,
+        img: item.img,
+        type: "base",
+        transfer: false,
+        flags: { "ugmuls-5-5e-automation": { guardianSlowSource: true } },
+        duration: { value: null, units: "seconds" },
+        system: { changes: [{ key: "system.attributes.movement.speed", type: "multiply", value: "0.5" }] }
+    }]).then(([effect]) => effect);
+    guardianSlowSources.set(item.uuid, pending);
+    try { return await pending; }
+    finally { guardianSlowSources.delete(item.uuid); }
 }

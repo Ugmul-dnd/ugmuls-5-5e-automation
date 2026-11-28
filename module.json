@@ -21,7 +21,7 @@
   ],
   "compatibility": {
     "minimum": "14",
-    "verified": "14.370"
+    "verified": "14.371"
   },
   "relationships": {
     "systems": [
@@ -30,7 +30,7 @@
         "type": "system",
         "compatibility": {
           "minimum": "6.1.0",
-          "verified": "6.1.0"
+          "verified": "6.1.2"
         }
       }
     ],

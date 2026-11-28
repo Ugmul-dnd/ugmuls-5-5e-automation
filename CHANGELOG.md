@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Reconnect Spirit Guardians’ Region triggers to the separate Spirit Guardians Save activity after Cast Spell places the aura. Preserve cast-level scaling and support older copies with Cast and Save.
+- Cast Spell targets enemies already in the aura and prompts their initial saves. Half Speed applies only to enemies in the aura.
+- Restore the Region’s Half Speed effect when the updated Spirit Guardians item omits it, and repair existing aura references to the missing effect.
+- Reconnect Stinking Cloud and Incendiary Cloud to their PHB 3.0 save activities. Restore Region effects for Aura of Life, Jallarzi’s Storm of Radiance, and Nature’s Sanctuary.
+
 - Add Supreme Sneak’s Stealth Attack to Cunning Strike for Thieves who attack while Hiding. Rolling damage with Stealth Attack restores the Hiding effect from that attack. The end-of-turn cover or obscurity check remains manual.
 - Remove the native Hiding status and active Hiding or Cunning Action - Hiding effects after a completed attack roll or spell use for any actor.
 

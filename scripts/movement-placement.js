@@ -1,4 +1,4 @@
-import {getRegionSpellTable} from "./region-library.js";
+import {getRegionSpellTable,usesInitialRegionSaves} from "./region-library.js";
 const ID="ugmuls-5-5e-automation";
 export function movementOnlyPlacement(activity){
  if(!["spell","feat"].includes(activity?.item?.type)||!activity.target?.template?.type)return false;
@@ -8,7 +8,8 @@ export function movementOnlyPlacement(activity){
 }
 export function prepareMovementPlacement(activity,usage,dialog,message){
  const flags=message.data?.flags?.[ID]??{};
- if(flags.regionTriggered||flags.riderTriggered||!(movementOnlyPlacement(activity)||activity.target?.template?.type&&getRegionSpellTable()[activity.item?.name]?.enabled!==false&&getRegionSpellTable()[activity.item?.name]?.placementOnly))return;
+ const config=getRegionSpellTable()[activity.item?.name];
+ if(flags.regionTriggered||flags.riderTriggered||!(movementOnlyPlacement(activity)||usesInitialRegionSaves(activity,config)||activity.target?.template?.type&&config?.enabled!==false&&config?.placementOnly))return;
  usage.subsequentActions=false;
  message.data??={};message.data.flags??={};message.data.flags[ID]??={};if(movementOnlyPlacement(activity))message.data.flags[ID].movementRegionPlacement=true;
  else message.data.flags[ID].regionPlacementOnly=true;

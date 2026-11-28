@@ -15,7 +15,7 @@ export const REGION_DEFAULTS=deepFreeze({
 "Guarded Area": {"enabled":true,"sourceUuid":"Compendium.dnd-players-handbook.actors.Actor.phbsplGuardianof.Item.phbaoiLevel4Conj","hideRegionFromPlayers":false,"starterSource":"Guardian of Faith summoned guardian: native Guarded Area save and damage pool.","triggers":[{"id":"guardianFaith01","name":"Entry and start-turn guardian save","activity":"Save","activityId":"dnd5eactivity000","events":["tokenEnter","tokenTurnStart"],"targeting":"hostilesOnly","oncePerTurn":true,"shareCardPerTurn":true}],"regionEffects":[]},
 "Flaming Sphere": {"enabled":true,"sourceUuid":"Compendium.dnd-players-handbook.spells.Item.phbsplFlamingSph","hideRegionFromPlayers":false,"triggers":[{"id":"flamingSphere01","name":"End-turn sphere save","activity":"Save","activityId":"dnd5eactivity100","preserveCastScaling":true,"events":["tokenTurnEnd"],"targeting":"everyone","oncePerTurn":true,"shareCardPerTurn":true}],"regionEffects":[]},
 "Sleet Storm": {"enabled":true,"placementOnly":true,"sourceUuid":"Compendium.dnd-players-handbook.spells.Item.phbsplSleetStorm","hideRegionFromPlayers":false,"triggers":[{"id":"sleetStormSave1","name":"Entry and start-turn save","activity":"Save","activityId":"dnd5eactivity000","events":["tokenEnter","tokenTurnStart"],"targeting":"everyone","oncePerTurn":true,"shareCardPerTurn":true}],"regionEffects":[]},
-"Stinking Cloud": {"enabled":true,"placementOnly":true,"sourceUuid":"Compendium.dnd-players-handbook.spells.Item.phbsplStinkingCl","hideRegionFromPlayers":false,"triggers":[{"id":"stinkingSave001","name":"Start-turn poison save","activity":"Cast and Save","activityId":"dnd5eactivity000","events":["tokenTurnStart"],"targeting":"everyone","oncePerTurn":true,"shareCardPerTurn":true}],"regionEffects":[]},
+"Stinking Cloud": {"enabled":true,"placementOnly":true,"sourceUuid":"Compendium.dnd-players-handbook.spells.Item.phbsplStinkingCl","hideRegionFromPlayers":false,"triggers":[{"id":"stinkingSave001","name":"Start-turn poison save","activity":"Start of Turn Save","activityId":"pyaS54TcG7kx15V2","events":["tokenTurnStart"],"targeting":"everyone","oncePerTurn":true,"shareCardPerTurn":true}],"regionEffects":[]},
 "Conjure Woodland Beings": {"enabled":true,"sourceUuid":"Compendium.dnd-players-handbook.spells.Item.phbsplConjureWoo","hideRegionFromPlayers":false,"targetSelfEmanation":true,"triggers":[{"id":"woodlandSave001","name":"Entry and end-turn emanation save","activity":"Emanation Save","activityId":"UkXLSgFbCBI9CHMf","initialActivityIds":["dnd5eactivity000"],"preserveCastScaling":true,"events":["tokenEnter","tokenTurnEnd"],"targeting":"hostilesOnly","oncePerTurn":true,"shareCardPerTurn":true}],"regionEffects":[]},
 
 "Wall of Thorns": {"enabled":true,"sourceUuid":"Compendium.dnd-players-handbook.spells.Item.phbsplWallofThor","hideRegionFromPlayers":false,"triggers":[{"id":"wallThornsSave1","name":"Entry and end-turn traversal save","activity":"Traversal Save","activityId":"dMiM7Qec4keU3w7B","initialActivityIds":["Az2cq7SukeQquptz","cgge2ISpX3u70Dof"],"shareInitialCard":false,"preserveCastScaling":true,"events":["tokenEnter","tokenTurnEnd"],"targeting":"everyone","oncePerTurn":true,"shareCardPerTurn":true}],"regionEffects":[]},
@@ -25,7 +25,7 @@ export const REGION_DEFAULTS=deepFreeze({
 "Cloud of Daggers": {"enabled":true,"sourceUuid":"Compendium.dnd-players-handbook.spells.Item.phbsplCloudofDag","hideRegionFromPlayers":false,"triggers":[{"id":"cloudDaggers0001","name":"Entry and end-turn damage","activity":"Damage","activityId":"dnd5eactivity000","events":["tokenEnter","tokenTurnEnd"],"targeting":"everyone","oncePerTurn":true,"shareCardPerTurn":true}],"regionEffects":[]},
 "Cloudkill": {"enabled":true,"sourceUuid":"Compendium.dnd-players-handbook.spells.Item.phbsplCloudkill0","hideRegionFromPlayers":false,"triggers":[{"id":"cloudkillSave01","name":"Entry and end-turn save","activity":"Cast and Save","activityId":"dnd5eactivity000","events":["tokenEnter","tokenTurnEnd"],"targeting":"everyone","oncePerTurn":true,"shareCardPerTurn":true}],"regionEffects":[]},
 "Insect Plague": {"enabled":true,"sourceUuid":"Compendium.dnd-players-handbook.spells.Item.phbsplInsectPlag","hideRegionFromPlayers":false,"triggers":[{"id":"insectPlague001","name":"Entry and end-turn save","activity":"Save","activityId":"dnd5eactivity000","events":["tokenEnter","tokenTurnEnd"],"targeting":"everyone","oncePerTurn":true,"shareCardPerTurn":true}],"regionEffects":[]},
-"Incendiary Cloud": {"enabled":true,"sourceUuid":"Compendium.dnd-players-handbook.spells.Item.phbsplIncendiary","hideRegionFromPlayers":false,"triggers":[{"id":"incendiarySave1","name":"Entry and end-turn save","activity":"Cast and Save","activityId":"Hhw0octbLetO5Nsi","events":["tokenEnter","tokenTurnEnd"],"targeting":"everyone","oncePerTurn":true,"shareCardPerTurn":true}],"regionEffects":[]},
+"Incendiary Cloud": {"enabled":true,"sourceUuid":"Compendium.dnd-players-handbook.spells.Item.phbsplIncendiary","hideRegionFromPlayers":false,"triggers":[{"id":"incendiarySave1","name":"Entry and end-turn save","activity":"Per Turn Save","activityId":"I5GkCeT1FppQvZfa","initialActivityIds":["02yWXZgKERadTPLk"],"events":["tokenEnter","tokenTurnEnd"],"targeting":"everyone","oncePerTurn":true,"shareCardPerTurn":true}],"regionEffects":[]},
 "Blade Barrier": {"enabled":true,"sourceUuid":"Compendium.dnd-players-handbook.spells.Item.phbsplBladeBarri","hideRegionFromPlayers":false,"triggers":[{"id":"bladeBarrier001","name":"Entry and end-turn save","activity":"Blade Wall","activityId":"Y0nT1EvDbg7IDovC","useRegionActivity":true,"events":["tokenEnter","tokenTurnEnd"],"targeting":"everyone","oncePerTurn":true,"shareCardPerTurn":true}],"regionEffects":[]},
 
 "Web": {"enabled":true,"placementOnly":true,"sourceUuid":"Compendium.dnd-players-handbook.spells.Item.phbsplWeb0000000","hideRegionFromPlayers":false,"triggers":[{"id":"webEntryStart001","name":"Entry and start-turn restraint save","activity":"Save","events":["tokenEnter","tokenTurnStart"],"targeting":"everyone","oncePerTurn":true,"shareCardPerTurn":true}],"regionEffects":[]},
@@ -66,11 +66,14 @@ export const REGION_DEFAULTS=deepFreeze({
     "sourceUuid": "Compendium.dnd-players-handbook.spells.Item.phbsplSpiritGuar",
     "enabled": true,
     "hideRegionFromPlayers": false,
+    "initialRegionSaves": true,
+    "regionEffectTargeting": "hostilesOnly",
     "starterSource": "Based on Ugmul's Foundry Player's Handbook spell setup. Review against your installed spell version.",
     "triggers": [
       {
         "name": "Entry and end-turn save",
-        "activity": "Cast and Save",
+        "activity": "Spirit Guardians Save",
+        "preserveCastScaling": true,
         "events": [
           "tokenEnter",
           "tokenTurnEnd"
@@ -195,12 +198,52 @@ export const REGION_DEFAULTS=deepFreeze({
   }
 });
 
+export function usesInitialRegionSaves(activity,config){
+ return config?.enabled!==false&&config?.initialRegionSaves===true&&activity?.name==="Cast Spell"&&!!activity.target?.template?.type;
+}
+
+const splitCloudSaves = {
+ "Stinking Cloud": ["Start of Turn Save","pyaS54TcG7kx15V2","dnd5eactivity000"],
+ "Incendiary Cloud": ["Per Turn Save","I5GkCeT1FppQvZfa","Hhw0octbLetO5Nsi"]
+};
+
+export function isRegionInitialActivity(trigger,activity,region){
+ const spell=activity.item;
+ if(resolveRegionTriggerActivity(trigger,spell,region)?.id===activity.id)return true;
+ if(trigger.initialActivityIds)return trigger.initialActivityIds.includes(activity.id);
+ // Saved recipes from before the split may still point at the combined save.
+ return spell.name==="Incendiary Cloud"&&trigger.activity==="Cast and Save"&&
+  (!trigger.activityId||trigger.activityId===splitCloudSaves["Incendiary Cloud"][2])&&
+  activity.id==="02yWXZgKERadTPLk";
+}
+
 // Resolve new portable recipes by stable native activity ID; legacy/name-only overrides still work.
 export function resolveRegionTriggerActivity(trigger,spell,region=null){
  const activities=Array.from(spell?.system?.activities??[]);
+ // Only the combined legacy activity can seed the initial shared save card.
+ // On split spell items, Region events must resolve the separate native save.
+ if((spell?.identifier??spell?.system?.identifier)==="spirit-guardians"||spell?.name==="Spirit Guardians"){
+  const saveNames=["Spirit Guardians Save","Spirit Guardions Save","Cast and Save"];
+  if(saveNames.includes(trigger.activity)){
+   for(const name of saveNames){
+    const save=activities.find(activity=>activity.type==="save"&&activity.name===name);
+    if(save)return save;
+   }
+   return undefined;
+  }
+ }
  if(trigger.useRegionActivity){
   const ref=region?.flags?.dnd5e?.activity,id=typeof ref==="string"?ref.split(".").at(-1):ref?.id;
   const original=id&&activities.find(activity=>activity.id===id);if(original)return original;
+ }
+ const cloudRecipe = Object.hasOwn(splitCloudSaves,spell?.name)?splitCloudSaves[spell.name]:null;
+ if(cloudRecipe){
+  const [saveName,saveId,legacyId]=cloudRecipe;
+  if((trigger.activity===saveName||trigger.activity==="Cast and Save")&&
+      (!trigger.activityId||[saveId,legacyId].includes(trigger.activityId))){
+   return activities.find(a=>a.type==="save"&&(a.id===saveId||a.name===saveName))??
+    activities.find(a=>a.type==="save"&&(a.id===legacyId||a.name==="Cast and Save"));
+  }
  }
  const configured=(trigger.activityId?activities.find(activity=>activity.id===trigger.activityId):undefined)??activities.find(activity=>activity.name===trigger.activity);
  if(configured)return configured;
