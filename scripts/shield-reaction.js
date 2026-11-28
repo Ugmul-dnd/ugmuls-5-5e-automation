@@ -9,7 +9,10 @@ export function shieldReactionAvailable(actor) {
 }
 
 export function shieldCastPlan(actor) {
-    return reactionSpellCastPlan(actor,'shield',{activityType:'utility'});
+    return reactionSpellCastPlan(actor,'shield',{
+        activityType:'utility',
+        excludeActivity:globalThis.Ugmuls55eAutomationCustomReactions?.shieldActivities?.(actor)
+    });
 }
 export function shieldActivity(actor){return shieldCastPlan(actor)?.activity??null;}
 export async function castShield(actor,attack,{timingWindow=null}={}) {

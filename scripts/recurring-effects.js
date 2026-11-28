@@ -5,6 +5,10 @@ const damageEvents=new Set(),damageQueues=new Map();
 const savePhase=entry=>entry.escapeCheck?"manualCheck":entry.promptMode==="manual"?"manual":entry.saveCondition==="gmNoLineOfSight"?"condition":"save";
 const authority=()=>game.user.isGM&&(!game.users.activeGM||game.users.activeGM.id===game.user.id);
 const active=effect=>effect&&!effect.disabled&&effect.active!==false&&!effect.duration?.expired&&effect.system?.expired!==true;
+function samePoisonApplication(effect,record){
+ const origin=effect.system?.origin?.message;
+ return record.key!=="cunning-strike-poison"||!origin||!record.sourceCard||origin===record.sourceCard;
+}
 const originOf=card=>typeof card?.system?.origin==="string"?game.messages.get(card.system.origin):card?.system?.origin;
 const report=error=>{console.error("Ugmuls 5.5e Automation | Recurring effect",error);ui.notifications.error("Recurring effect could not finish: "+error.message);};
 export function hasExternalTurnAutomation(effect){return Array.from(effect?.changes??effect?.system?.changes??[]).some(change=>/OverTime|macro\.(execute|itemMacro)|onTurn/i.test(change.key??""));}
@@ -45,7 +49,7 @@ export async function registerRecurringEffect(effect,{spell,level,sourceCard}={}
  if(!authority()||!effect||hasExternalTurnAutomation(effect))return;
  const previous=effect.getFlag?.(ID,"recurringEffect");if(previous&&(!sourceCard||previous.sourceCard===sourceCard.uuid))return;
  const key=triggerKeyForSpell(spell,effect),entry=triggerEntry(key);
- if(!entry?.enabled||effect.name!==entry.effectName)return;
+ if(!entry?.enabled)return;
  if(entry.oneShot&&sourceCard&&!delayedTargetQualifies(sourceCard,effect.parent,entry))return;
  const save=Array.from(spell.system.activities??[]).find(a=>a.type==="save"&&(a.id===entry.saveActivityId||a.name===entry.saveActivity));
  const check=(entry.sourceKind==="monsterEscape"||entry.sourceKind==="monsterDamage"&&entry.escapeCheck)?Array.from(spell.system.activities??[]).find(a=>a.type==="check"&&a.id===entry.checkActivityId):null;
@@ -188,7 +192,7 @@ export function buildEscapeCheckItem(spell,entry,record){
  return {id,data:{_id:foundry.utils.randomID(),name:entry.name+" — Escape",type:"feat",img:spell.img,effects:[],flags:{autoanimations:quiet},system:{activities:{[id]:{_id:id,name:(entry.sourceKind==="monsterEscape"||entry.sourceKind==="monsterDamage"&&entry.escapeCheck)?"Escape grapple":"Escape — Athletics",type:"check",activation:{type:"special",override:true},duration:{units:"inst",override:true,concentration:false},target:{override:true,prompt:false,affects:{type:"creature",count:"1",choice:false},template:{type:""}},range:{override:true,units:"any"},consumption:{spellSlot:false,targets:[]},effects:[],check:{ability:(entry.sourceKind==="monsterEscape"||entry.sourceKind==="monsterDamage"&&entry.escapeCheck)?"":"str",associated:entry.checkSkills??["ath"],bonus:"",dc:{calculation:"",formula:String(record.dc)},visible:true},flags:{autoanimations:quiet}}}}}};
 }
 async function createRecurringCard(effect,token,record,stamp,phase,applicationSource=null){
- const entry=triggerEntry(record.key);if(!entry?.enabled||!active(effect))return;
+ const entry=triggerEntry(record.key);if(!entry?.enabled||!active(effect)||!samePoisonApplication(effect,record))return;
  if(entry.requiresLivingSource){const source=record.sourceToken?await fromUuid(record.sourceToken,{strict:false}):null;if(!source?.actor||source.parent?.id!==token.parent?.id||source.combatant?.defeated||source.actor.statuses?.has("dead")||Number.isFinite(source.actor.system?.attributes?.hp?.value)&&source.actor.system.attributes.hp.value<=0)return;}
  const spell=entry.sourceKind==="grapple"?{actor:await fromUuid(record.caster),system:{level:0}}:await resolveRecurringSource(effect,record);if(!spell?.actor)throw Error("The recurring effect’s source caster or spell is unavailable.");
  const {data,id}=entry.sourceKind==="recurringHealing"?buildRecurringHealingItem(spell,entry,record):entry.sourceKind==="grapple"?buildGrappleEscapeItem(token.actor,record):entry.escapeCheck&&phase!=="damage"?buildEscapeCheckItem(spell,entry,record):buildRecurringItem(spell,entry,record,phase),item=new CONFIG.Item.documentClass(data,{parent:spell.actor});
@@ -310,7 +314,7 @@ export async function advanceRecurringCard(card){
  const usage=card?.type==="usage"?card:originOf(card),link=usage?.getFlag?.(ID,"recurringTrigger");
  if(!link||running.has(usage.id))return;
  const effect=await fromUuid(link.effect);if(!active(effect)||!triggerEntry(link.key)?.enabled)return;
- const record=effect.getFlag(ID,"recurringEffect");if(!record||record.instance!==link.instance||running.has(usage.id))return;
+ const record=effect.getFlag(ID,"recurringEffect");if(!record||record.instance!==link.instance||!samePoisonApplication(effect,record)||running.has(usage.id))return;
  if(link.phase==="damage"){
   if(card.type!=="damage"||!card.rolls?.length||card.getFlag(ID,"pendingDamage")||usage.getFlag(ID,"recurringSaveCard"))return;
   running.add(usage.id);try{
@@ -333,7 +337,7 @@ export async function advanceRecurringCard(card){
    const damage=await createRecurringCard(effect,token,record,link.stamp,"damage",usage);if(damage){await usage.setFlag(ID,"recurringDamageCard",damage.id);globalThis.Ugmuls55eAutomationChatRefresh?.card(usage);}
   }finally{running.delete(usage.id);}
  }else if(["save","manual","manualCheck","check"].includes(link.phase)&&usage.system.outcomes?.get(usage.system.targets?.[0]?.token)==="success"&&triggerEntry(record.key)?.endOnSuccess){
-  running.add(usage.id);try{await globalThis.Ugmuls55eAutomationNpcDamage?.waitForWorkflowAnimations?.(usage);if(active(effect)&&effect.getFlag(ID,"recurringEffect")?.instance===link.instance){const entry=triggerEntry(record.key),group=manualSaveGroup(record,entry),linked=entry?.saveGroup?Array.from(effect.parent?.effects??[]).filter(e=>{const state=e.getFlag?.(ID,"recurringEffect");return active(e)&&state&&manualSaveGroup(state,triggerEntry(state.key))===group;}):[];if(!linked.includes(effect))linked.unshift(effect);for(const ending of linked)if(active(ending))await ending.delete();if(entry?.endConcentrationOnEscape&&record.concentration){const concentration=await fromUuid(record.concentration);if(concentration?.parent?.uuid===record.caster)await concentration.parent.endConcentration(concentration);}}}finally{running.delete(usage.id);}
+  running.add(usage.id);try{await globalThis.Ugmuls55eAutomationNpcDamage?.waitForWorkflowAnimations?.(usage);if(active(effect)&&samePoisonApplication(effect,record)&&effect.getFlag(ID,"recurringEffect")?.instance===link.instance){const entry=triggerEntry(record.key),group=manualSaveGroup(record,entry),linked=entry?.saveGroup?Array.from(effect.parent?.effects??[]).filter(e=>{const state=e.getFlag?.(ID,"recurringEffect");return active(e)&&state&&manualSaveGroup(state,triggerEntry(state.key))===group;}):[];if(!linked.includes(effect))linked.unshift(effect);for(const ending of linked)if(active(ending))await ending.delete();if(entry?.endConcentrationOnEscape&&record.concentration){const concentration=await fromUuid(record.concentration);if(concentration?.parent?.uuid===record.caster)await concentration.parent.endConcentration(concentration);}}}finally{running.delete(usage.id);}
  }
 }
 export async function resolveRecurringCondition(card,eligible){

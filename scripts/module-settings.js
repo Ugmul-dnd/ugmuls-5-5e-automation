@@ -313,7 +313,7 @@ export class ModuleSettingsApp extends foundry.applications.api.ApplicationV2 {
                 <h2>${group.name}</h2>
                 ${group.children?`<nav class="rsa-automation-tabs" role="tablist" aria-label="Automation categories">${group.children.map(tab=>`<button type="button" role="tab" data-rsa-automation-tab="${tab.id}" aria-selected="${tab.id===page.id}" aria-controls="rsa-automation-panel"><i class="fa-solid ${tab.icon}" aria-hidden="true"></i> ${tab.name}</button>`).join("")}</nav>${page.id==="classes"?`<div class="rsa-class-filter"><label for="rsa-class-filter">Class</label><select id="rsa-class-filter" data-rsa-class-filter aria-controls="rsa-automation-panel"><option value="all" ${activeClass==="all"?"selected":""}>All</option>${classes.map(section=>`<option value="${escape(section.name)}" ${activeClass===section.name?"selected":""}>${escape(section.name)}</option>`).join("")}</select></div>`:""}<section id="rsa-automation-panel" role="tabpanel"><h3 class="rsa-automation-heading">${page.name}</h3>`:""}
                 ${page.hint?`<p>${escape(page.hint)}</p>`:""}
-                ${page.id==="reactions"?'<p><button type="button" data-rsa-reaction-features="classes">Class Reaction Settings</button> <button type="button" data-rsa-reaction-features="feats">Feat Reaction Settings</button></p>':""}
+                ${page.id==="reactions"?'<p><button type="button" data-rsa-reaction-triggers '+(game.user.isGM?'':'disabled')+'>Open Reaction Triggers</button></p><p><button type="button" data-rsa-reaction-features="classes">Class Reaction Settings</button> <button type="button" data-rsa-reaction-features="feats">Feat Reaction Settings</button></p>':""}
                 ${group.id==="regions"&&(!searching||page.regionManager)?'<p>Configure individual spell and feature Regions in the manager.</p><button type="button" data-rsa-manager '+(game.user.isGM?'':'disabled')+'>Open Region Effect Management</button>':""}
                 ${page.id==="spells"&&(!searching||page.triggerLibrary)?'<p><button type="button" data-rsa-trigger-library '+(game.user.isGM?'':'disabled')+'>Automated Effects</button></p>':""}
                 ${!game.user.isGM?'<p>World options are managed by the GM. Client options apply to this browser.</p>':""}
@@ -351,6 +351,7 @@ export class ModuleSettingsApp extends foundry.applications.api.ApplicationV2 {
             if(Manager)new Manager().render({force:true});
         });
         this.element.querySelector("[data-rsa-trigger-library]")?.addEventListener("click",()=>{const Manager=game.settings.menus.get(`${MODULE_ID}.triggerLibrary`)?.type;if(game.user.isGM&&Manager)new Manager().render({force:true});});
+        this.element.querySelector("[data-rsa-reaction-triggers]")?.addEventListener("click",()=>{const Table=game.settings.menus.get(`${MODULE_ID}.reactionTriggerTable`)?.type;if(game.user.isGM&&Table)new Table().render({force:true});});
         this.element.querySelector("[data-rsa-save]").addEventListener("click",async event=>{
             if(this.saving)return;const button=event.currentTarget;button.disabled=true;this.saving=true;
             try{await this.saveDraft();await this.close();}

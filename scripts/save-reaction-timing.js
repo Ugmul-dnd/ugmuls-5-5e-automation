@@ -13,7 +13,10 @@ export async function declareSpell(activity,usage,dialog,message){
  if(activity?.item?.type!=='spell'||!declarations.size)return true;
  // This gate runs before native use/consumption/template placement. Adapters
  // receive the actual activity and configuration; no target/template guessing.
- for(const handler of declarations.values())if(await handler({stage:SPELL_DECLARATION_STAGE,activity,usage,dialog,message})===false)return false;
+ for(const [key,handler] of declarations){
+  if(globalThis.Ugmuls55eAutomationReactionTriggers?.allows(key,'spell')===false)continue;
+  if(await handler({stage:SPELL_DECLARATION_STAGE,activity,usage,dialog,message})===false)return false;
+ }
  return true;
 }
 export function saveWorkflowSource(source){
@@ -43,7 +46,11 @@ export function failedSaveChoices(card,user=game.users.activeGM){
  if(failureState(card,0)==='failed')for(const e of globalThis.Ugmuls55eAutomationCountercharm?.candidates?.(card,user,0)??[])entries.push({feature:'countercharm',actor:e.actor.uuid,index:0});
  if(failureState(card,0)==='failed'&&globalThis.Ugmuls55eAutomationMageSlayer?.canGuard?.(card,user))entries.push({feature:'mageSlayer',actor:actor.uuid,index:0});
  if(failureState(card,0)==='failed'&&globalThis.Ugmuls55eAutomationOwnLuck?.canUse?.(card,user,0))entries.push({feature:'ownLuck',actor:actor.uuid,index:0});
- return entries.filter(e=>!globalThis.Ugmuls55eAutomationReactionTiming?.declined?.(card,e.actor));
+ const custom=held(card)?globalThis.Ugmuls55eAutomationCustomReactions?.choices(card,'save',user):
+  globalThis.Ugmuls55eAutomationCustomReactions?.capture(card,'save');
+ if(custom?.length)entries.push(...custom.map(({feature,actor,token,item})=>({feature,actor,index:0,custom:{feature,actor,token,item}})));
+ return entries.filter(e=>!globalThis.Ugmuls55eAutomationReactionTiming?.declined?.(card,e.actor)&&
+  (held(card)||globalThis.Ugmuls55eAutomationReactionTriggers?.allows(e.feature,'save')!==false));
 }
 // New saves are revalidated once by the active GM after creation. The rolling
 // client may not yet have resolved the actor/source during preCreate.
@@ -57,7 +64,7 @@ export function captureCreatedSaveTiming(card){
   globalThis.Ugmuls55eAutomationChatRefresh?.card(card);
  }).then(()=>{creationSettled.add(card);});creationTasks.set(card,job);return job;
 }
-function saveWindow(card,choices){return {id:foundry.utils.randomID(),feature:'failedSave',stage:'outcome',window:'after-save-fail-before-resolution',status:'pending',actors:[...new Set(choices.map(c=>c.actor))],choices,skip:card.getFlag?.('dice-so-nice','skip')===true};}
+function saveWindow(card,choices){return {id:foundry.utils.randomID(),feature:'failedSave',stage:'outcome',window:'after-save-fail-before-resolution',status:'pending',actors:[...new Set(choices.map(c=>c.actor))],choices:choices.filter(c=>!c.custom),customChoices:choices.flatMap(c=>c.custom?[c.custom]:[]),skip:card.getFlag?.('dice-so-nice','skip')===true};}
 export function prepareSaveTiming(card){
  const choices=failedSaveChoices(card);if(!choices.length)return;
  card.updateSource({['flags.'+ID+'.reactionTimingWindow']:saveWindow(card,choices)});
@@ -106,7 +113,7 @@ export async function finishSaveReaction(card){
   do{
   settleAgain.delete(source.id);
   for(const save of source.getAssociatedRolls?.('save')??[]){
-   if(flag(save,'reactionTimingWindow')?.feature!=='failedSave'||!held(save)||flag(save,'saveTimingAdjusting'))continue;
+   if(flag(save,'reactionTimingWindow')?.feature!=='failedSave'||!held(save)||flag(save,'saveTimingAdjusting')||globalThis.Ugmuls55eAutomationCustomReactions?.busy(save))continue;
    if(failedSaveChoices(save).length){globalThis.Ugmuls55eAutomationChatRefresh?.card(save);continue;}
    await globalThis.Ugmuls55eAutomationReactionTiming?.revealSave(save);
   }
@@ -119,6 +126,7 @@ export async function runSaveReaction(card,feature,operation){
  if(flag(card,'reactionTimingWindow')?.feature!=='failedSave')return operation();
  if(!game.user?.isGM||game.users.activeGM?.id!==game.user.id||!held(card)||flag(card,'reactionTimingWindow')?.status!=='pending')throw Error('This saving throw decision is closed.');
  if(adjustments.has(card.id))throw Error('Another saving throw adjustment is resolving.');
+ if(globalThis.Ugmuls55eAutomationCustomReactions?.busy(card))throw Error('Another reaction is resolving.');
  if(groupResolutions.has(saveSource(card)?.id))throw Error('The saving throw group is already continuing.');
  const job=(async()=>{
   await card.setFlag(ID,'saveTimingAdjusting',feature);
@@ -137,7 +145,7 @@ export async function resolveSaveGroup(card,user=game.user){
  if(groupResolutions.has(source.id))return groupResolutions.get(source.id);
  const saves=Array.from(source.getAssociatedRolls?.('save')??[]);
  if(!source.system?.targets?.length||!source.system.targets.every(t=>['success','failure'].includes(source.system.outcomes?.get(t.token)))||saves.some(c=>c._dice3danimating||!c.rolls?.length||c.rolls.some(r=>!r._evaluated)))throw Error('Wait for all saving throws to finish.');
- if(saves.some(c=>flag(c,'saveTimingAdjusting')||adjustments.has(c.id)))throw Error('Wait for the saving throw adjustment to finish.');
+ if(saves.some(c=>flag(c,'saveTimingAdjusting')||adjustments.has(c.id)||globalThis.Ugmuls55eAutomationCustomReactions?.busy(c)))throw Error('Wait for the saving throw adjustment to finish.');
  const task=(async()=>{
   for(const save of saves)if(flag(save,'reactionTimingWindow')?.feature==='failedSave'&&held(save))await globalThis.Ugmuls55eAutomationReactionTiming.revealSave(save,user);
  })();groupResolutions.set(source.id,task);

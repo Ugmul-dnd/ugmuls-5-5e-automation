@@ -1,6 +1,30 @@
 const effectiveCombatant=(actor,combat=game.combat)=>globalThis.Ugmuls55eAutomationCompanions?.effectiveCombatant(actor,combat)??(combat?.started?Array.from(combat.combatants??[]).find(c=>c.actor?.uuid===actor?.uuid):null);
 const ID="ugmuls-5-5e-automation",creating=new Set();
 const enabled=()=>game.settings.get(ID,"reactionTracker")===true;
+const customUses=new Map();
+const customUse=(activity,data)=>{
+    const tracked=customUses.get(data?.flags?.[ID]?.customReactionUse);
+    return !!tracked&&tracked.activity.uuid===activity?.uuid;
+};
+export async function withCustomReactionUse(activity,request,spend,operation){
+    const actor=activity.actor??activity.item.actor;
+    let marker,usageId;
+    customUses.set(request,{activity});
+    try {
+        if(spend&&reactionUsed(actor))throw Error("This creature has already used its Reaction.");
+        if(spend&&enabled()&&game.combat?.started&&effectiveCombatant(actor)){
+            marker=await reserveMarker(actor,request);
+            if(!marker)throw Error("Could not reserve this creature’s Reaction.");
+        }
+        return await operation(id=>{usageId=id;});
+    } finally {
+        customUses.delete(request);
+        if(marker?.getFlag?.(ID,"reactionUsage")===request){
+            if(usageId)await marker.setFlag(ID,"reactionUsage",usageId);
+            else await marker.update({disabled:true});
+        }
+    }
+}
 export function reactionUsed(actor,{ignoreCounterspell=false}={}) {
     const menacing=globalThis.Ugmuls55eAutomationRot?.menacingEffect(actor);if(menacing)return menacing;
     if(!actor||!game.combat?.started||!effectiveCombatant(actor))return;
@@ -35,6 +59,7 @@ export function reactionActivity(activity) {
     return String(activity?.activation?.type??"").startsWith("reaction")||(offTurn(activity)&&activity?.activation?.type!=="bonus");
 }
 export function allowReactionUse(activity,usage,dialog,message) {
+    if(customUse(activity,message?.data))return;
     if(!enabled()||!manualActivity(activity,message)||!reactionActivity(activity))return;
     const actor=activity.actor??activity.item.actor;
     if(reactionUsed(actor,{ignoreCounterspell:globalThis.Ugmuls55eAutomationCounterspell?.ownsReservation(activity,message)===true})||creating.has(actor.uuid)) {
@@ -43,12 +68,17 @@ export function allowReactionUse(activity,usage,dialog,message) {
 }
 export async function recordReactionUse(activity,usage,results) {
     const message=results?.message,actor=activity?.actor??activity?.item?.actor;
+    if(customUse(activity,message))return;
     if(!enabled()||!message||message.getFlag?.(ID,"cleaveSource")||message.getFlag?.(ID,"regionTriggered")||message.getFlag?.(ID,"riderTriggered")||!manualActivity(activity,{})||!reactionActivity(activity)||!actor?.isOwner||reactionUsed(actor,{ignoreCounterspell:globalThis.Ugmuls55eAutomationCounterspell?.ownsReservation(activity,{data:{flags:message.flags}})===true})||creating.has(actor.uuid))return;
+    return reserveMarker(actor,message.id);
+}
+async function reserveMarker(actor,usageId){
+    if(creating.has(actor.uuid))return;
     creating.add(actor.uuid);
     try {
         const data={name:"Reaction - used",img:"icons/svg/clockwork.svg",disabled:false,transfer:false,
             duration:{rounds:1,expiry:"sourceStart"},start:CONFIG.ActiveEffect.documentClass.getEffectStart(),
-            system:{changes:[],origin:{actor:actor.uuid}},flags:{[ID]:{reactionUsed:true,reactionUsage:message.id}}};
+            system:{changes:[],origin:{actor:actor.uuid}},flags:{[ID]:{reactionUsed:true,reactionUsage:usageId}}};
         // Return only a newly reserved marker, so simultaneous features cannot claim the same Reaction.
         if(globalThis.Ugmuls55eAutomationResources?.reuseMarker)return await globalThis.Ugmuls55eAutomationResources.reuseMarker(actor,data,"reactionUsed");
         return (await actor.createEmbeddedDocuments("ActiveEffect",[data]))?.[0]??null;
@@ -61,7 +91,9 @@ export function allowReactionAttack(config,dialog,message) {
     if(!enabled()||activity?.type!=="attack"||!offTurn(activity))return;
     const used=reactionUsed(activity.actor??activity.item?.actor);if(!used)return;
     const origin=message?.data?.system?.origin;
-    if((typeof origin==="string"?origin:origin?.id)===used.getFlag?.(ID,"reactionUsage"))return;
+    const source=typeof origin==="string"?game.messages?.get(origin.replace(/^ChatMessage\./,"")):origin;
+    if(customUse(activity,source))return;
+    if((source?.id??(typeof origin==="string"?origin:origin?.id))===used.getFlag?.(ID,"reactionUsage"))return;
     ui.notifications.warn("Reaction already used. Disable or delete Reaction - used to attack again.");return false;
 }
 Hooks.once("init",()=>game.settings.register(ID,"reactionTracker",{name:"Reaction Tracker",

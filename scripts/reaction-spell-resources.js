@@ -38,12 +38,27 @@ export function reactionSpellSource(item,activity,actor){
  }
  return entry;
 }
-export function reactionSpellCastPlan(actor,identifier,{activityType=null}={}){
+
+export function nativeReactionResourcesAvailable(activity, actor){
+ if(!sourceCostsAvailable(activity,actor))return false;
+ if(linkedSource(activity.item,activity))return !!reactionSpellSource(activity.item,activity,actor);
+ if(!activity.requiresSpellSlot||!activity.consumption?.spellSlot)return true;
+ const {level,method}=activity.item.system;
+ const models=globalThis.CONFIG?.DND5E?.spellcasting;
+ return Object.entries(actor.system?.spells??{}).some(([key,slot])=>{
+  const type=slot.type??(key==='pact'?'pact':slotKey(key)?'spell':key);
+  const slotLevel=Number(slot.level??(key.startsWith('spell')?key.slice(5):0));
+  return Number(slot.value)>0&&slotLevel>=Number(level??1)&&
+   (!models?.[method]?.exclusive?.spells||type===method)&&
+   (!models?.[type]?.exclusive?.slots||type===method);
+ });
+}
+export function reactionSpellCastPlan(actor,identifier,{activityType=null,excludeActivity=null}={}){
  if(!reactionSpellAvailable(actor))return null;
  const slotlessNpc=actor.type==='npc'&&!hasConfiguredSpellSlots(actor),candidates=[];
  for(const item of values(actor.items)){
   if(item.type!=='spell'||(item.identifier??item.system?.identifier??item.name?.toLowerCase())!==identifier)continue;
-  const activities=values(item.system.activities).filter(a=>String(a.activation?.type??'').startsWith('reaction')&&(!activityType||a.type===activityType)&&a.isHidden!==true&&a.canUse!==false);
+  const activities=values(item.system.activities).filter(a=>String(a.activation?.type??'').startsWith('reaction')&&(!activityType||a.type===activityType)&&a.isHidden!==true&&a.canUse!==false&&!excludeActivity?.(item,a));
   const activity=activities[0];if(!activity)continue;
   const base={item,activity};
   const linked=linkedSource(item,activity),cachedFor=item.getFlag?.('dnd5e','cachedFor');

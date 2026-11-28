@@ -46,6 +46,8 @@
 .rsa-unified-controls { border-top:1px solid var(--color-border-light-primary,#777); margin-top:5px; padding-top:4px; display:flex; flex-wrap:wrap; gap:4px; }
 .rsa-unified-control-group { display:contents; }
 .rsa-unified-controls .rsa-attack-actions { width:auto; margin:0; }
+.rsa-unified-controls .rsa-custom-reactions { justify-content:flex-start; }
+.rsa-unified-controls:has(> .rsa-custom-reactions) > :is(.rsa-timing-controls, .rsa-damage-decline) { flex:0 0 100%; }
 .rsa-unified-controls button { width:auto; min-height:24px; font-size:11px; padding:3px 6px; }
 .rsa-unified-pending { font-size:12px; opacity:.8; text-align:center; margin:4px; }
 .rsa-unified-save .card-summary { margin:4px 0; padding:3px 0 3px 5px; }

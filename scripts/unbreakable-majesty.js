@@ -14,6 +14,7 @@ const stamp=card=>creationTurns.get(card)??currentTurn(card);
 const actorKey=actor=>encodeURIComponent(actor.uuid).replaceAll('.','%2E');
 function checked(effect,attacker,turn){const record=flag(effect,'unbreakableChecks');return record?.turn===turn&&!!record.attackers?.[actorKey(attacker)];}
 function incoming(card){
+ if(!flag(card,'unbreakableSnapshot')&&globalThis.Ugmuls55eAutomationReactionTriggers?.allows('unbreakableMajesty','mandatory')===false)return null;
  if(!enabled()||card?.type!=='attack'||card.rolls?.length!==1||!card.rolls[0]._evaluated||card.system?.targets?.length!==1||isRollAdjustmentLocked(card))return null;
  const ref=card.getAssociatedToken?.(),attacker=ref?.document??ref,target=resolve(card.system.targets[0].token),actor=target?.actor,feature=unbreakableFeature(actor),effect=majesticPresence(actor),activity=values(feature?.system?.activities).find(a=>(a.id??a._id)==='dnd5eactivity000'&&a.type==='save');
  if(!attacker?.actor||!target?.actor||!effect||!activity||!values(card.system.evaluatedTargets).some(t=>t.token===target.uuid&&t.isMiss===false)||checked(effect,attacker.actor,stamp(card)))return null;

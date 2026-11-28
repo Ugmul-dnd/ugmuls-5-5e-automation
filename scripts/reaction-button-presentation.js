@@ -1,6 +1,7 @@
 // Presentation only: keep the existing buttons, listeners, source identities,
 // disabled states and eligibility. No resource or reaction mutation here.
 const rules=[
+ ['.rsa-custom-reactions','custom-reaction','Use this reaction activity.'],
  ['[data-rsa-counterspell]','counterspell','Use your Reaction and native casting resource to force the caster’s Constitution save. On failure, stop the spell.'],
  ['.rsa-mirror-image','mirror-image','Roll for your remaining duplicates to see whether one intercepts this attack.'],
  ['.rsa-unbreakable-majesty','unbreakable-majesty','Resolve the attacker’s Charisma save to determine whether this attack can proceed.'],
@@ -120,7 +121,9 @@ export function presentReactionButtons(root){
         icon.setAttribute('aria-hidden','true');if(icon.tagName==='IMG')icon.alt='';
         // Keep the actual button, its disabled state and all listeners intact.
         button.replaceChildren(icon);button.classList.add('rsa-reaction-icon');
-        button.dataset.rsaReactionPresented='true';button.dataset.tooltip=tooltip;
+        button.dataset.rsaReactionPresented='true';
+        if(id==='custom-reaction'){button.dataset.tooltipText=tooltip;delete button.dataset.tooltip;}
+        else button.dataset.tooltip=tooltip;
         delete button.dataset.tooltipHtml;button.removeAttribute('title');button.setAttribute('aria-label',tooltip);
     }
 }

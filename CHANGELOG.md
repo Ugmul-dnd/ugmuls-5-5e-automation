@@ -2,13 +2,16 @@
 
 ## Unreleased
 
-- Reconnect Spirit Guardians’ Region triggers to the separate Spirit Guardians Save activity after Cast Spell places the aura. Preserve cast-level scaling and support older copies with Cast and Save.
-- Cast Spell targets enemies already in the aura and prompts their initial saves. Half Speed applies only to enemies in the aura.
-- Restore the Region’s Half Speed effect when the updated Spirit Guardians item omits it, and repair existing aura references to the missing effect.
-- Reconnect Stinking Cloud and Incendiary Cloud to their PHB 3.0 save activities. Restore Region effects for Aura of Life, Jallarzi’s Storm of Radiance, and Nature’s Sanctuary.
+## v1.3.0 — Custom Reaction Triggers (2026-11-28)
 
-- Add Supreme Sneak’s Stealth Attack to Cunning Strike for Thieves who attack while Hiding. Rolling damage with Stealth Attack restores the Hiding effect from that attack. The end-of-turn cover or obscurity check remains manual.
-- Remove the native Hiding status and active Hiding or Cunning Action - Hiding effects after a completed attack roll or spell use for any actor.
+- Manage built-in reaction pauses in the searchable **Reaction Triggers** table. Open it from the compendium directory or module options and enable or disable pauses individually or in bulk.
+- Create custom reaction shortcuts from an item or chat card. Choose a supported checkpoint and whether it uses a Reaction. Shield-style shortcuts recheck hits after applying an AC effect, and Warding Flare-style shortcuts apply disadvantage before reveal. Buttons appear beside built-in reaction icons and stay hidden when the required resources are spent.
+- Update **Spirit Guardians** for the separate cast and save activities. Enemies already in the aura save on cast, and enemies inside the aura are slowed. Repeat damage retains the original cast level.
+- Restore support for the updated **Stinking Cloud**, **Incendiary Cloud**, **Aura of Life**, **Jallarzi’s Storm of Radiance**, and **Nature’s Sanctuary** activities and effects.
+- Hide **Retarget** after an effect is applied and restore it after **Undo Effect** clears the application.
+- Show **Trip’s Prone icon** on the affected token and restore **Cunning Strike’s Poison repeat save** with the updated Player’s Handbook effect.
+- Add **Stealth Attack** for Thieves using Cunning Strike while Hiding. Completing an attack roll or casting a spell removes Hiding, and Stealth Attack restores it after damage. The end-of-turn cover or obscurity check remains manual.
+- Update the compatibility metadata to **Foundry VTT 14.371** and **D&D5e 6.1.2**.
 
 ## v1.2.1 — Character Tools Move (2026-11-22)
 

@@ -47,6 +47,9 @@
 .rsa-effect-name strong, .rsa-effect-name small { display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }
 .rsa-effect-name small { font-weight:normal;opacity:.75; }
 .rsa-effect-row > button { width:auto;flex:0 0 auto; }
+.rsa-reaction-trigger-editor { padding:16px; }
+.rsa-reaction-trigger-editor fieldset { display:grid;gap:6px; }
+.rsa-reaction-trigger-editor fieldset label { display:flex;align-items:center;gap:8px; }
 .rsa-region-manager > :not(#rsa-spell-list) { flex-shrink:0; }
 
 .rsa-options-search { flex:0 0 auto;display:grid;gap:5px; }

@@ -13,6 +13,7 @@ const ID='ugmuls-5-5e-automation',enqueue=createEventQueue(),revealing=new Map()
 const flag=(card,key)=>card?.getFlag?.(ID,key)??card?.flags?.[ID]?.[key];
 const origin=card=>typeof card?.system?.origin==='string'?game.messages.get(card.system.origin.replace(/^ChatMessage\./,'')):card?.system?.origin;
 const authority=()=>game.user?.isGM&&game.users.activeGM?.id===game.user.id;
+const pauseAllowed=(card,feature,window)=>timingHeld(card)||globalThis.Ugmuls55eAutomationReactionTriggers?.allows(feature,window)!==false;
 // Canonical stages: declaring-attack, outcome (attack-hit/save-result), follow-up.
 // Window IDs remain stable so recorded development cards survive reloads.
 export const TIMING_STAGES=Object.freeze({declare:'declaring-attack',spell:'declaring-spell',outcome:'outcome',followUp:'follow-up'});
@@ -423,6 +424,8 @@ function decisionActors(card){
  else if(state.feature==='attackDefense')actors=defenseSnapshot(card).filter(e=>state.defenses?.some(s=>s.actor===e.actor&&s.feature===e.feature&&s.token===e.token)).map(e=>e.actor);
  else if(state.feature==='failedSave')actors=failedSaveChoices(card).map(e=>e.actor);
  else if(state.feature==='parry'){const c=parryCandidate(card,game.users.activeGM);if(c)actors=[c.actor];}
+ const stage=state.feature==='wardingFlare'?'declare':state.feature==='attackDefense'?'outcome':null;
+ if(stage)actors.push(...(globalThis.Ugmuls55eAutomationCustomReactions?.choices(card,stage)??[]).map(c=>c.actor));
  const resolved=actors.map(a=>typeof a==='string'?globalThis.fromUuidSync?.(a,{strict:false}):a).filter(a=>a?.uuid&&!timingDeclined(card,a));
  return [...new Map(resolved.map(a=>[a.uuid,a])).values()];
 }
@@ -438,7 +441,7 @@ export async function declineTiming(card,user=game.user){
  const changed=await enqueue(async()=>{
   if(!canDeclineTiming(card,user)||game.messages.get(card.id)!==card)throw Error('This reaction decision has changed.');
   const cards=declineCards(card);
-  if(cards.some(c=>flag(c,'saveTimingAdjusting')||flag(c,'cuttingAdjusting')||flag(c,'mirrorImageAdjusting')||flag(c,'cosmicOmenAdjusting')||flag(c,'bendLuckAdjusting')||flag(c,'guidedStrikeAdjusting')||flag(c,'seekingAdjusting')||flag(c,'precisionAdjusting')||flag(c,'bardicAdjusting')||flag(c,'valorAdjusting')||flag(c,'beguilingAdjusting')||flag(c,'uncannyAdjusting')||flag(c,'restoreBalanceAdjusting')||flag(c,'steelDeflectAdjusting')||flag(c,'luckyAdjusting')||flag(c,'illusorySelfAdjusting')||['starting','save','retarget','retargeting'].includes(flag(c,'instinctiveCharm')?.phase)||flag(c,'wardingFlareAdjusting')||flag(c,'duelistAdjusting')||flag(c,'shieldTimingPending')||flag(c,'parryAdjusting')))throw Error('Wait for the reaction to finish.');
+  if(cards.some(c=>globalThis.Ugmuls55eAutomationCustomReactions?.busy(c)||flag(c,'saveTimingAdjusting')||flag(c,'cuttingAdjusting')||flag(c,'mirrorImageAdjusting')||flag(c,'cosmicOmenAdjusting')||flag(c,'bendLuckAdjusting')||flag(c,'guidedStrikeAdjusting')||flag(c,'seekingAdjusting')||flag(c,'precisionAdjusting')||flag(c,'bardicAdjusting')||flag(c,'valorAdjusting')||flag(c,'beguilingAdjusting')||flag(c,'uncannyAdjusting')||flag(c,'restoreBalanceAdjusting')||flag(c,'steelDeflectAdjusting')||flag(c,'luckyAdjusting')||flag(c,'illusorySelfAdjusting')||['starting','save','retarget','retargeting'].includes(flag(c,'instinctiveCharm')?.phase)||flag(c,'wardingFlareAdjusting')||flag(c,'duelistAdjusting')||flag(c,'shieldTimingPending')||flag(c,'parryAdjusting')))throw Error('Wait for the reaction to finish.');
   const changed=[];
   for(const c of cards){
    if(!decisionVisible(c,user)||isRollAdjustmentLocked(c))continue;
@@ -465,6 +468,7 @@ export function timingClosed(card,feature){
 }
 export function defenseWindow(card){return timingHeld(card)&&['attackDefense','unbreakableMajesty'].includes(timingState(card)?.feature);}
 export function defenseAllowed(card,feature,token){
+ if(globalThis.Ugmuls55eAutomationCustomReactions?.busy(card))return false;
  if(timingClosed(card,feature))return false;
  if(!timingHeld(card))return true;
  return defenseWindow(card)&&timingState(card)?.status==='pending'&&timingState(card).defenses?.some(e=>e.feature===feature&&e.token===token&&!timingDeclined(card,e.actor))===true;
@@ -499,7 +503,7 @@ export function mappedAttackChoices(card,stage,{prepare=false}={}){
   if(adapter.stage!==stage&&!(prepare&&stage==='outcome'&&adapter.stage==='capture-only'))continue;const api=globalThis[adapter.api];if(!api?.candidates||!api.snapshot)continue;
   let snapshot=flag(card,adapter.snapshot);
   if(snapshot===undefined&&prepare){snapshot=api.snapshot(card);if(snapshot)card.updateSource({['flags.'+ID+'.'+adapter.snapshot]:snapshot});}
-  if(!snapshot?.entries?.length)continue;
+  if(!snapshot?.entries?.length||!pauseAllowed(card,adapter.key,stage==='declaring-attack'?'declare':'outcome'))continue;
   if(adapter.stage==='capture-only')continue;
   for(const entry of (api[adapter.candidateMethod??'candidates'])(card,game.users.activeGM)){
    const actor=entry.actor?.uuid,token=typeof entry.token==='string'?entry.token:entry.token?.uuid;
@@ -509,9 +513,11 @@ export function mappedAttackChoices(card,stage,{prepare=false}={}){
  return choices;
 }
 export function declarationChoices(card){
- return [...flareCandidates(card,game.users.activeGM).map(e=>({feature:'wardingFlare',actor:e.actor.uuid,token:e.token})),...mappedAttackChoices(card,'declaring-attack')];
+ const flare=pauseAllowed(card,'wardingFlare','declare')?flareCandidates(card,game.users.activeGM):[];
+ return [...flare.map(e=>({feature:'wardingFlare',actor:e.actor.uuid,token:e.token})),...mappedAttackChoices(card,'declaring-attack')];
 }
 export function attackChoiceAllowed(card,feature,actor,token){
+ if(globalThis.Ugmuls55eAutomationCustomReactions?.busy(card))return false;
  if(timingClosed(card,feature))return false;if(!timingHeld(card))return true;
  const state=timingState(card);if(state.status!=='pending'||timingDeclined(card,actor))return false;
  const choices=state.feature==='wardingFlare'?state.declarations:state.feature==='attackDefense'?state.defenses:null;
@@ -531,7 +537,7 @@ export function defenseSnapshot(card){
  }
  entries.push(...mappedAttackChoices(card,'outcome'));
  entries.push(...reductionChoices(card).map(({feature,actor,token})=>({feature,actor,token})));
- return entries;
+ return entries.filter(entry=>pauseAllowed(card,entry.feature,'outcome'));
 }
 export function timingDamageBlocked(data){
  const explicit=data?.flags?.[ID]?.damageAttackId;
@@ -556,6 +562,7 @@ function stateFor(card,feature,actors){return {id:foundry.utils.randomID(),featu
 // Mandatory first-hit interception precedes optional Reaction spending. Only
 // new attacks or an already-held declaration window call this snapshot helper.
 function prepareMajesty(card){
+ if(!pauseAllowed(card,'unbreakableMajesty','mandatory'))return false;
  const api=globalThis.Ugmuls55eAutomationUnbreakable;if(!api?.snapshot)return false;
  if(flag(card,'unbreakableSnapshot')===undefined){const snapshot=api.snapshot(card);if(snapshot)card.updateSource({['flags.'+ID+'.unbreakableSnapshot']:snapshot});}
  return !!flag(card,'unbreakableSnapshot')?.entry&&!['passed','failed','skipped'].includes(flag(card,'unbreakableRecoil')?.phase);
@@ -568,11 +575,13 @@ export function prepareTiming(card){
   const snapshot=flareSnapshot(card),duelist=duelistSnapshot(card);
   if(duelist)card.updateSource({['flags.'+ID+'.duelistSnapshot']:duelist});
   if(snapshot)card.updateSource({['flags.'+ID+'.wardingFlareSnapshot']:snapshot});
-  const declarations=[...(snapshot?.entries??[]).map(e=>({feature:'wardingFlare',actor:e.actor,token:e.token})),...mappedAttackChoices(card,'declaring-attack')];
-  if(declarations.length){card.updateSource({['flags.'+ID+'.reactionTimingWindow']:{...stateFor(card,'wardingFlare',declarations.map(e=>e.actor)),declarations},'flags.dice-so-nice.skip':true});return;}
+  const flareEntries=pauseAllowed(card,'wardingFlare','declare')?(snapshot?.entries??[]):[];
+  const declarations=[...flareEntries.map(e=>({feature:'wardingFlare',actor:e.actor,token:e.token})),...mappedAttackChoices(card,'declaring-attack')];
+  const customChoices=globalThis.Ugmuls55eAutomationCustomReactions?.capture(card,'declare')??[];
+  if(declarations.length||customChoices.length){card.updateSource({['flags.'+ID+'.reactionTimingWindow']:{...stateFor(card,'wardingFlare',declarations.map(e=>e.actor)),declarations,customChoices},'flags.dice-so-nice.skip':true});return;}
   if(prepareMajesty(card)){card.updateSource({['flags.'+ID+'.reactionTimingWindow']:stateFor(card,'unbreakableMajesty',[]),'flags.dice-so-nice.skip':true});return;}
-  const defenses=defenseSnapshot(card);if(!defenses.length)return;
-  card.updateSource({['flags.'+ID+'.reactionTimingWindow']:{...stateFor(card,'attackDefense',defenses.map(e=>e.actor)),defenses},'flags.dice-so-nice.skip':true});
+  const defenses=defenseSnapshot(card),customDefenses=globalThis.Ugmuls55eAutomationCustomReactions?.capture(card,'outcome')??[];if(!defenses.length&&!customDefenses.length)return;
+  card.updateSource({['flags.'+ID+'.reactionTimingWindow']:{...stateFor(card,'attackDefense',defenses.map(e=>e.actor)),defenses,customChoices:customDefenses},'flags.dice-so-nice.skip':true});
  }else if(card.type==='damage'){
   const choice=flag(reductionAttack(card),'selectedReduction');if(choice?.status!=='reserved')return;
   card.updateSource({['flags.'+ID+'.reactionTimingWindow']:stateFor(card,'deferredReduction',[choice.actor]),'flags.dice-so-nice.skip':true});
@@ -624,6 +633,7 @@ export async function revealTiming(card,user=game.user,{continueDamage=false,res
  if(revealing.has(card.id))return revealing.get(card.id);
  const task=enqueue(async()=>{
   const state=timingState(card);if(state?.status==='revealed')return false;
+  if(globalThis.Ugmuls55eAutomationCustomReactions?.busy(card))throw Error('Wait for the custom reaction to finish.');
   if(state?.feature==='deferredReduction'&&flag(reductionAttack(card),'selectedReduction')?.status==='reserved'&&!flag(card,'sentinelUsed')&&!flag(card,'parry')&&!flag(card,'cuttingWords')&&!flag(card,'protectiveFields')?.length&&!flag(card,'projectedWards')?.length&&!flag(card,'protectiveFields')?.some(r=>r.kind==='deflect'))throw Error('Wait for the selected reduction, or cancel the defense first.');
   const defenseApplied=resolvedDefense==='defensiveDuelist'&&state?.feature==='attackDefense'&&Object.keys(flag(card,'duelistUsed')??{}).length>0&&!linkedHpCards(card).some(c=>flag(c,'hpApplicationRecorded')||flag(c,'damageUndoHistory')?.length);
   if(!state||!['pending','revealing'].includes(state.status)||game.messages.get(card.id)!==card||isRollAdjustmentLocked(card)&&!defenseApplied)throw Error('This reaction window is no longer available.');
@@ -657,8 +667,8 @@ export async function revealTiming(card,user=game.user,{continueDamage=false,res
    // cannot also defend with it; a different defender may still have Shield.
    // The preceding window is temporarily omitted only from eligibility reads.
    const preview=Object.create(card);Object.defineProperties(preview,{flags:{value:{...card.flags,[ID]:{...card.flags?.[ID],reactionTimingWindow:undefined}}},getFlag:{value:(scope,key)=>scope===ID&&key==='reactionTimingWindow'?undefined:card.getFlag?.(scope,key)}});
-   const defenses=defenseSnapshot(preview);
-   if(defenses.length){await card.setFlag(ID,'reactionTimingWindow',{...state,id:foundry.utils.randomID(),feature:'attackDefense',stage:TIMING_STAGES.outcome,window:'after-hit-before-dice-reveal',defenses,actors:defenses.map(e=>e.actor),declinedActors:[],closedFeatures:[...(state.closedFeatures??[]),'wardingFlare','lucky','steelDeflect','restoreBalance'],status:'pending'});refreshing(card);return true;}
+   const defenses=defenseSnapshot(preview),customChoices=globalThis.Ugmuls55eAutomationCustomReactions?.capture(preview,'outcome')??[];
+   if(defenses.length||customChoices.length){await card.setFlag(ID,'reactionTimingWindow',{...state,customChoices,id:foundry.utils.randomID(),feature:'attackDefense',stage:TIMING_STAGES.outcome,window:'after-hit-before-dice-reveal',defenses,actors:defenses.map(e=>e.actor),declinedActors:[],closedFeatures:[...(state.closedFeatures??[]),'wardingFlare','lucky','steelDeflect','restoreBalance'],status:'pending'});refreshing(card);return true;}
   }
   await card.setFlag(ID,'reactionTimingWindow',{...state,status:'revealing'});
   try{
@@ -775,7 +785,7 @@ export function renderTimingControls(message,root){
   // Footer placement may already have moved them outside the child summary.
   const area=host;
   const allowed=timingState(card)?.feature==='unbreakableMajesty'?'.rsa-unbreakable-majesty':card.type==='save'?'.rsa-focus-actions,.rsa-own-luck-actions,.rsa-mage-slayer,.rsa-countercharm,.rsa-shared-resilience,.rsa-disciplinedSurvivor,.rsa-focus-actions,.rsa-flash-actions,.rsa-indomitable,.rsa-bardic-actions,.rsa-bend-luck,.rsa-cosmic-omen,.rsa-guided-strike,[data-rsa-precision],[data-rsa-seeking],.rsa-timing-controls':defenseWindow(card)?'.rsa-shield-actions,.rsa-defensive-duelist,.rsa-timing-reductions,.rsa-cutting-actions,.rsa-bardic-actions,.rsa-bend-luck,.rsa-cosmic-omen,.rsa-guided-strike,[data-rsa-precision],[data-rsa-seeking],.rsa-valor-actions,.rsa-uncanny-actions,.rsa-beguiling,.rsa-mirror-image,.rsa-illusory-self,.rsa-instinctive-charm,.rsa-instinctive-charm-redirect':'.rsa-warding-flare,.rsa-parry-actions,.rsa-restore-balance,.rsa-lucky,.rsa-steel-deflect';
-  for(const group of area.querySelectorAll('.rsa-attack-actions'))if(!group.matches(allowed)&&!group.querySelector(allowed))group.hidden=true;
+  for(const group of area.querySelectorAll('.rsa-attack-actions'))if(!group.matches(allowed+',.rsa-custom-reactions')&&!group.querySelector(allowed))group.hidden=true;
   for(const control of area.querySelectorAll('damage-application,effect-application,[data-action="rollDamage"],[data-forward-action="rollDamage"],[data-rsa-attack-damage],[data-rsa-save-mode],[data-rsa-damage-mode],[data-rsa-save-apply]'))control.hidden=true;
   const groupedSave=card.type==='save'&&!!host.dataset?.rsaSaveSourceId&&(game.user.isGM?canResolveSaveGroup(saveSource(card)):playerCanDecline(card));
   if(groupedSave&&host.querySelector('[data-rsa-save-resolve-group]'))continue;
@@ -798,7 +808,7 @@ export function renderTimingControls(message,root){
    const button=document.createElement('button');button.type='button';button.dataset.rsaTimingContinue=card.id;
    button.textContent='Decline Reaction';
    button.dataset.tooltip=game.user.isGM?'Decline all remaining reactions and continue this action.':'Decline your reaction choices for this action. Other players can still react.';
-   button.disabled=attackReactionBusy(card)||timingState(card).status==='revealing'&&(!authority()||revealing.has(card.id))||!!flag(card,'wardingFlareAdjusting')||!!flag(card,'parryAdjusting')||!!flag(card,'duelistAdjusting')||!!flag(card,'shieldTimingPending')||!!flag(card,'saveTimingAdjusting');
+   button.disabled=attackReactionBusy(card)||globalThis.Ugmuls55eAutomationCustomReactions?.busy(card)||timingState(card).status==='revealing'&&(!authority()||revealing.has(card.id))||!!flag(card,'wardingFlareAdjusting')||!!flag(card,'parryAdjusting')||!!flag(card,'duelistAdjusting')||!!flag(card,'shieldTimingPending')||!!flag(card,'saveTimingAdjusting');
    button.addEventListener('click',async event=>{event.preventDefault();event.stopPropagation();button.disabled=true;try{await requestTiming(card,{continueDamage:card.type==='attack'});}catch(error){report(error);}finally{button.disabled=false;}});controls.append(button);
   }
   if(timingState(card)?.feature==='deferredReduction'&&authority()){const b=document.createElement('button');b.textContent='Cancel Defense / Reveal Damage';b.addEventListener('click',async()=>{b.disabled=true;try{await globalThis.Ugmuls55eAutomationStagedReductions.cancel(card);await revealTiming(card,game.user);}catch(error){report(error);}finally{b.disabled=false;}});controls.append(b);}
@@ -821,7 +831,7 @@ export async function completeTimingFeature(card,feature){
 function report(error){console.error('Reaction timing',error);ui.notifications.warn(error.message);}
 Hooks.once('init',()=>game.settings.register(ID,'reactionTimingPilot',{name:'Attack and Save Reaction Pauses',hint:'Pause at connected attack and failed-save decisions. Only eligible enabled features create a pause. Individual features can be disabled in their class, feat or spell settings; existing decisions remain finishable.',scope:'world',config:true,type:Boolean,default:true}));
 Hooks.once('ready',()=>{
- globalThis.Ugmuls55eAutomationReactionTiming={animateAttack:animateTimingAttack,choiceAllowed:attackChoiceAllowed,declined:timingDeclined,declareSpell,mapSpellDeclaration,saveDamageBlocked,saveDamageSkipped,saveAdjustment:runSaveReaction,revealSave:(card,user=game.user)=>revealTiming(card,user),held:timingHeld,blocked:timingBlocked,damageBlocked:timingDamageBlocked,closed:timingClosed,defenseWindow,defenseAllowed,shield:requestTimingShield,shieldSettled:settleTimingShield,prepareDamage:prepareTimingDamage,complete:completeTimingFeature,isControl:node=>timingEnabled()&&(!!node?.closest?.('.rsa-timing-controls,.rsa-unbreakable-majesty,.rsa-restore-balance,.rsa-lucky,.rsa-steel-deflect,.rsa-cutting-actions,.rsa-bardic-actions,.rsa-bend-luck,.rsa-cosmic-omen,.rsa-guided-strike,[data-rsa-precision],[data-rsa-seeking],.rsa-valor-actions,.rsa-uncanny-actions,.rsa-beguiling,.rsa-mirror-image,.rsa-illusory-self,.rsa-instinctive-charm,.rsa-instinctive-charm-redirect,.rsa-warding-flare,.rsa-parry-actions,.rsa-shield-actions,.rsa-defensive-duelist,.rsa-timing-reductions,.rsa-own-luck-actions,.rsa-mage-slayer,.rsa-countercharm,.rsa-shared-resilience,.rsa-disciplinedSurvivor,.rsa-focus-actions,.rsa-flash-actions,.rsa-indomitable')||!!(node?.closest?.('[data-rsa-retarget]')&&flag(game.messages.get(node.closest('[data-message-id]')?.dataset.messageId),'instinctiveCharm')?.phase==='retarget'))};
+ globalThis.Ugmuls55eAutomationReactionTiming={busy:attackReactionBusy,animateAttack:animateTimingAttack,choiceAllowed:attackChoiceAllowed,declined:timingDeclined,declareSpell,mapSpellDeclaration,saveDamageBlocked,saveDamageSkipped,saveAdjustment:runSaveReaction,revealSave:(card,user=game.user)=>revealTiming(card,user),held:timingHeld,blocked:timingBlocked,damageBlocked:timingDamageBlocked,closed:timingClosed,defenseWindow,defenseAllowed,shield:requestTimingShield,shieldSettled:settleTimingShield,prepareDamage:prepareTimingDamage,complete:completeTimingFeature,isControl:node=>timingEnabled()&&(!!node?.closest?.('.rsa-custom-reactions,.rsa-timing-controls,.rsa-unbreakable-majesty,.rsa-restore-balance,.rsa-lucky,.rsa-steel-deflect,.rsa-cutting-actions,.rsa-bardic-actions,.rsa-bend-luck,.rsa-cosmic-omen,.rsa-guided-strike,[data-rsa-precision],[data-rsa-seeking],.rsa-valor-actions,.rsa-uncanny-actions,.rsa-beguiling,.rsa-mirror-image,.rsa-illusory-self,.rsa-instinctive-charm,.rsa-instinctive-charm-redirect,.rsa-warding-flare,.rsa-parry-actions,.rsa-shield-actions,.rsa-defensive-duelist,.rsa-timing-reductions,.rsa-own-luck-actions,.rsa-mage-slayer,.rsa-countercharm,.rsa-shared-resilience,.rsa-disciplinedSurvivor,.rsa-focus-actions,.rsa-flash-actions,.rsa-indomitable')||!!(node?.closest?.('[data-rsa-retarget]')&&flag(game.messages.get(node.closest('[data-message-id]')?.dataset.messageId),'instinctiveCharm')?.phase==='retarget'))};
  for(const type of ['attack','damage','save']){const prototype=CONFIG.ChatMessage.dataModels[type]?.prototype;if(!prototype?.render)continue;const render=prototype.render;prototype.render=function(options){return renderTimingRoll.call(this,render.bind(this),options);};}
  Hooks.on('preCreateChatMessage',prepareTiming);
  Hooks.on('createChatMessage',card=>animateTimingAttack(card).catch(report));

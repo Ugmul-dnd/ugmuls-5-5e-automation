@@ -33,6 +33,11 @@ const flag=(d,k)=>d?.getFlag?.(ID,k)??d?.flags?.[ID]?.[k],values=v=>Array.from(v
 const origin=c=>typeof c?.system?.origin==='string'?game.messages.get(c.system.origin.replace(/^ChatMessage\./,'')):c?.system?.origin;
 const authority=()=>game.user.isGM&&(!game.users.activeGM||game.users.activeGM.id===game.user.id);
 export const reactiveEnabled=()=>game.settings.get(ID,'reactiveAutoApply')===true;
+const declarationFeatures=new Set(['Warding Flare','Lucky','Deflect Attack','Restore Balance']);
+function pauseAllowed(feature,card){
+ const stage=card.type==='attack'?(declarationFeatures.has(feature)?'declare':'outcome'):card.type;
+ return stage==='check'||globalThis.Ugmuls55eAutomationReactionTriggers?.allows(feature,stage)!==false;
+}
 export function reactiveScope(card){
  let root=card;if(card?.type==='damage'||card?.type==='healing'){
   const explicit=flag(card,'damageAttackId');if(explicit)root=game.messages.get(explicit)??card;else root=origin(card)??card;
@@ -51,31 +56,36 @@ function shieldOffered(card){
 }
 export function availableReactions(card){
  const {tests,hp}=reactiveScope(card),found=new Set();
+ let source;
+ const offer=feature=>{if(pauseAllowed(feature,source))found.add(feature);};
  for(const test of tests){
-  if(canSeek(test,game.user))found.add('Seeking Spell');if(canPrecision(test,game.user))found.add('Precision Attack');if(valorDefenders(test,game.user).length)found.add('Combat Inspiration AC');if(uncannyCandidates(test,game.user).length)found.add('Uncanny Dodge');if(rebukeCandidates(test,game.user).length)found.add('Elemental Rebuke');
-  if(globalThis.Ugmuls55eAutomationGuidedStrike?.candidates(test,game.user)?.length)found.add('Guided Strike');
-  if(globalThis.Ugmuls55eAutomationMageSlayer?.canGuard(test,game.user))found.add('Guarded Mind');
-  if(globalThis.Ugmuls55eAutomationLucky?.candidates(test,game.user)?.length)found.add('Lucky');
-  if(globalThis.Ugmuls55eAutomationDuelist?.candidates(test,game.user)?.length)found.add('Defensive Duelist');
-  if(globalThis.Ugmuls55eAutomationIllusorySelf?.candidates(test,game.user)?.length)found.add('Illusory Self');
-  if(globalThis.Ugmuls55eAutomationInstinctiveCharm?.candidates(test,game.user)?.length||globalThis.Ugmuls55eAutomationInstinctiveCharm?.ready(test)===false)found.add('Instinctive Charm');
-  if(globalThis.Ugmuls55eAutomationWardingFlare?.candidates(test,game.user)?.length)found.add('Warding Flare');
-  if(shieldOffered(test))found.add('Shield');if(steelCandidates(test,game.user).length)found.add('Deflect Attack');
+  source=test;
+  if(canSeek(test,game.user))offer('Seeking Spell');if(canPrecision(test,game.user))offer('Precision Attack');if(valorDefenders(test,game.user).length)offer('Combat Inspiration AC');if(uncannyCandidates(test,game.user).length)offer('Uncanny Dodge');if(rebukeCandidates(test,game.user).length)offer('Elemental Rebuke');
+  if(globalThis.Ugmuls55eAutomationGuidedStrike?.candidates(test,game.user)?.length)offer('Guided Strike');
+  if(globalThis.Ugmuls55eAutomationMageSlayer?.canGuard(test,game.user))offer('Guarded Mind');
+  if(globalThis.Ugmuls55eAutomationLucky?.candidates(test,game.user)?.length)offer('Lucky');
+  if(globalThis.Ugmuls55eAutomationDuelist?.candidates(test,game.user)?.length)offer('Defensive Duelist');
+  if(globalThis.Ugmuls55eAutomationIllusorySelf?.candidates(test,game.user)?.length)offer('Illusory Self');
+  if(globalThis.Ugmuls55eAutomationInstinctiveCharm?.candidates(test,game.user)?.length||globalThis.Ugmuls55eAutomationInstinctiveCharm?.ready(test)===false)offer('Instinctive Charm');
+  if(globalThis.Ugmuls55eAutomationWardingFlare?.candidates(test,game.user)?.length)offer('Warding Flare');
+  if(shieldOffered(test))offer('Shield');if(steelCandidates(test,game.user).length)offer('Deflect Attack');
   for(let index=0;index<(test.rolls?.length??0);index++){
-   if(canUseLuck(test,game.user,index))found.add('Dark One’s Own Luck');if(canFocus(test,game.user,index))found.add('Fanatical Focus');if(canIndomitable(test,game.user,index))found.add('Indomitable');if(canDisciplinedSurvivor(test,game.user,index))found.add('Disciplined Survivor');if(sharedResilienceCandidates(test,game.user,index).length)found.add('Shared Resilience');if(canHoming(test,game.user,index))found.add('Homing Strikes');if(canPeerless(test,game.user,index))found.add('Peerless Skill');
-   if(flashCandidates(test,game.user,index).length)found.add('Flash of Genius');
-   if(globalThis.Ugmuls55eAutomationCountercharm?.candidates(test,game.user,index)?.length)found.add('Countercharm');
-   if(balanceCandidates(test,index,game.user).length&&!balanceDisabled(test))found.add('Restore Balance');
-   if(globalThis.Ugmuls55eAutomationModifyMagic?.eligible(test,index,game.user))found.add('Tenacious Spell');
-   if(globalThis.Ugmuls55eAutomationBendLuck?.candidates?.(test,index,game.user)?.length&&!globalThis.Ugmuls55eAutomationBendLuck.disabled(test))found.add('Bend Luck');
-   if(omenCandidates(test,index,game.user).some(e=>!omenDisabled(test,e,index)))found.add('Cosmic Omen');
-   if(canInspire(test,game.user,index))found.add('Bardic Inspiration');
-   if(cuttingCandidates(test,game.user,index).length)found.add('Cutting Words');
+   if(canUseLuck(test,game.user,index))offer('Dark One’s Own Luck');if(canFocus(test,game.user,index))offer('Fanatical Focus');if(canIndomitable(test,game.user,index))offer('Indomitable');if(canDisciplinedSurvivor(test,game.user,index))offer('Disciplined Survivor');if(sharedResilienceCandidates(test,game.user,index).length)offer('Shared Resilience');if(canHoming(test,game.user,index))offer('Homing Strikes');if(canPeerless(test,game.user,index))offer('Peerless Skill');
+   if(flashCandidates(test,game.user,index).length)offer('Flash of Genius');
+   if(globalThis.Ugmuls55eAutomationCountercharm?.candidates(test,game.user,index)?.length)offer('Countercharm');
+   if(balanceCandidates(test,index,game.user).length&&!balanceDisabled(test))offer('Restore Balance');
+   if(globalThis.Ugmuls55eAutomationModifyMagic?.eligible(test,index,game.user))offer('Tenacious Spell');
+   if(globalThis.Ugmuls55eAutomationBendLuck?.candidates?.(test,index,game.user)?.length&&!globalThis.Ugmuls55eAutomationBendLuck.disabled(test))offer('Bend Luck');
+   if(omenCandidates(test,index,game.user).some(e=>!omenDisabled(test,e,index)))offer('Cosmic Omen');
+   if(canInspire(test,game.user,index))offer('Bardic Inspiration');
+   if(cuttingCandidates(test,game.user,index).length)offer('Cutting Words');
   }
  }
  for(const damage of hp){
-  if(damage.type!=='damage')continue;if(globalThis.Ugmuls55eAutomationSentinel?.candidates(damage,game.user)?.length)found.add('Sentinel at Deaths Door');if(globalThis.Ugmuls55eAutomationSongDefense?.candidates?.(damage,game.user)?.length)found.add('Song of Defense');if(globalThis.Ugmuls55eAutomationProjectedWard?.candidates?.(damage,game.user)?.length)found.add('Projected Ward');if(globalThis.Ugmuls55eAutomationCrown?.candidates?.(damage,game.user)?.length)found.add('Burning Life Force');if(bastionCandidates(damage,game.user).length)found.add('Bastion of Law');if(beguilingCandidates(damage,game.user).length)found.add('Beguiling Defenses');if(globalThis.Ugmuls55eAutomationWeaponFeats?.available(damage))found.add('Weapon Feats');if(canEmpower(damage,game.user))found.add('Empowered Spell');if(uncannyCandidates(damage,game.user).length)found.add('Uncanny Dodge');if(chainResistanceCandidates(damage,game.user).length)found.add('Investment Resistance');if(defenseCandidates(damage,game.user).length)found.add('Superior Hunter’s Defense');if(rebukeCandidates(damage,game.user).length)found.add('Elemental Rebuke');if(parryCandidate(damage,game.user))found.add('Parry');if(deflectCandidates(damage,game.user).length)found.add('Deflect Attacks');if(fieldCandidates(damage,game.user).length)found.add('Protective Field');
-  for(let index=0;index<(damage.rolls?.length??0);index++)if(cuttingCandidates(damage,game.user,index).length)found.add('Cutting Words');
+  source=damage;
+  for(const choice of globalThis.Ugmuls55eAutomationCustomReactions?.choices(damage,'damage',game.user)??[])found.add(choice.entry.name);
+  if(damage.type!=='damage')continue;if(globalThis.Ugmuls55eAutomationSentinel?.candidates(damage,game.user)?.length)offer('Sentinel at Deaths Door');if(globalThis.Ugmuls55eAutomationSongDefense?.candidates?.(damage,game.user)?.length)offer('Song of Defense');if(globalThis.Ugmuls55eAutomationProjectedWard?.candidates?.(damage,game.user)?.length)offer('Projected Ward');if(globalThis.Ugmuls55eAutomationCrown?.candidates?.(damage,game.user)?.length)offer('Burning Life Force');if(bastionCandidates(damage,game.user).length)offer('Bastion of Law');if(beguilingCandidates(damage,game.user).length)offer('Beguiling Defenses');if(globalThis.Ugmuls55eAutomationWeaponFeats?.available(damage))offer('Piercer');if(canEmpower(damage,game.user))offer('Empowered Spell');if(uncannyCandidates(damage,game.user).length)offer('Uncanny Dodge');if(chainResistanceCandidates(damage,game.user).length)offer('Investment Resistance');if(defenseCandidates(damage,game.user).length)offer('Superior Hunter’s Defense');if(rebukeCandidates(damage,game.user).length)offer('Elemental Rebuke');if(parryCandidate(damage,game.user))offer('Parry');if(deflectCandidates(damage,game.user).length)offer('Deflect Attacks');if(fieldCandidates(damage,game.user).length)offer('Protective Field');
+  for(let index=0;index<(damage.rolls?.length??0);index++)if(cuttingCandidates(damage,game.user,index).length)offer('Cutting Words');
  }
  return [...found];
 }
@@ -85,6 +95,7 @@ export function reactiveDamageRollPending(card){
  return hp.some(c=>c.type==='damage'&&(flag(c,'pendingDamage')||!c.rolls?.length))||!!expectsDamage&&!hp.some(c=>c.type==='damage');
 }
 export async function stopForReactions(card){
+ if(globalThis.Ugmuls55eAutomationCustomReactions?.anyBusy()&&reactiveScope(card).hp.some(c=>globalThis.Ugmuls55eAutomationCustomReactions.busy(c)))return true;
  if(flag(card,'parryAdjusting')||flag(card,'cosmicOmenAdjusting')||flag(card,'superiorHunterDefensePending')||flag(card,'chainResistancePending')||reactiveScope(card).hp.some(c=>flag(c,'parryAdjusting')||flag(c,'chainResistancePending')||flag(c,'superiorHunterDefensePending')))return true;
  if(globalThis.Ugmuls55eAutomationReactionTiming?.blocked(card))return true;
  if(globalThis.Ugmuls55eAutomationMirrorImage?.ready(card)===false)return true;
@@ -119,11 +130,27 @@ function completedChange(card,changes){
 export function damageReactionAllowed(card,actor){return card?.type!=='damage'||!values(flag(card,'damageReactionDeclined')).includes(actor?.uuid??actor);}
 export function damageDecisionActors(card,user=game.user){
  if(card?.type!=='damage'||card.isContentVisible===false||flag(card,'pendingDamage')||!card.rolls?.length||isRollAdjustmentLocked(card))return [];
- const entries=[...bastionCandidates(card,user),...chainResistanceCandidates(card,user),...defenseCandidates(card,user),...uncannyCandidates(card,user),...(globalThis.Ugmuls55eAutomationSentinel?.candidates?.(card,user)??[]),...(globalThis.Ugmuls55eAutomationCrown?.candidates?.(card,user)??[]),...cuttingCandidates(card,user),...fieldCandidates(card,user),...deflectCandidates(card,user),...[parryCandidate(card,user)].filter(Boolean),...(globalThis.Ugmuls55eAutomationSongDefense?.candidates?.(card,user)??[]),...(globalThis.Ugmuls55eAutomationProjectedWard?.candidates?.(card,user)??[])];
+ const candidates=[
+  ['bastion',bastionCandidates],['chainInvestment',chainResistanceCandidates],['superiorHunterDefense',defenseCandidates],
+  ['uncanny',uncannyCandidates],['sentinel',globalThis.Ugmuls55eAutomationSentinel?.candidates],
+  ['burningLife',globalThis.Ugmuls55eAutomationCrown?.candidates],['cutting',cuttingCandidates],
+  ['protectiveField',fieldCandidates],['deflect',deflectCandidates],['parry',(c,u)=>[parryCandidate(c,u)].filter(Boolean)],
+  ['songDefense',globalThis.Ugmuls55eAutomationSongDefense?.candidates],['projectedWard',globalThis.Ugmuls55eAutomationProjectedWard?.candidates]
+ ];
+ let alreadyStopped;
+ const entries=candidates.flatMap(([feature,find])=>{
+  if(!pauseAllowed(feature,card)){
+   alreadyStopped??=!!flag(reactiveScope(card).root,'reactiveAutomationStopped');
+   if(!alreadyStopped)return [];
+  }
+  return find?.(card,user)??[];
+ });
+ entries.push(...(globalThis.Ugmuls55eAutomationCustomReactions?.choices(card,'damage',user)??[]).map(choice=>({actor:choice.actorDocument})));
  return [...new Map(entries.filter(e=>damageReactionAllowed(card,e.actor)).map(e=>[e.actor.uuid,e.actor])).values()];
 }
 export async function declineDamageReactions(card,user=game.user){
  if(!authority()||!reactiveEnabled()||!user?.active)throw Error('A connected GM is required to decline damage reactions.');
+ if(globalThis.Ugmuls55eAutomationCustomReactions?.busy(card))throw Error('Wait for the custom reaction to finish.');
  if(flag(card,'parryAdjusting')||flag(card,'superiorHunterDefensePending')||flag(card,'chainResistancePending')||flag(card,'protectiveFieldPending')||flag(card,'deflectPending')||flag(card,'cuttingAdjusting')||flag(card,'beguilingAdjusting')||flag(card,'sentinelPending')||flag(card,'modifyMagicPending'))throw Error('Wait for the damage reduction to finish.');
  const actors=damageDecisionActors(card,user);if(!actors.length)throw Error('No damage reaction is available to decline.');
  await card.setFlag(ID,'damageReactionDeclined',[...new Set([...values(flag(card,'damageReactionDeclined')),...actors.map(a=>a.uuid)])]);

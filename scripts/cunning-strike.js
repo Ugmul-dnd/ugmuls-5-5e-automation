@@ -169,8 +169,25 @@ export async function resolveCunning(card){
    if(choice==='trip'){
     const icon='systems/dnd5e/icons/svg/statuses/prone.svg';
     data.img=icon;use.img=icon;
-    const ids=new Set((use.effects??[]).map(profile=>profile._id??profile.uuid?.split('.').at(-1)));
-    for(const effect of data.effects??[])if(ids.has(effect._id))effect.img=icon;
+    for(const profile of use.effects??[]){
+     let effect=data.effects?.find(entry=>entry._id===profile._id);
+     // Current PHB builds link to the shared Prone effect. Copy it into
+     // this disposable activity so its token display can be set locally.
+     if(profile.uuid){
+      const native=await fromUuid(profile.uuid);
+      if(!native?.toObject)continue;
+      effect=native.toObject();
+      effect._id=foundry.utils.randomID();
+      (data.effects??=[]).push(effect);
+      profile._id=effect._id;
+      profile.uuid=null;
+     }
+     if(!effect)continue;
+     effect.img=icon;
+     effect.showIcon=true;
+     effect.flags??={};
+     effect.flags.dnd5e={...effect.flags.dnd5e,isTemporary:true};
+    }
    }
    // Preserve the owned feature UUID on this disposable copy so applied effects resolve their source.
    data._id=sourceFeature.id;

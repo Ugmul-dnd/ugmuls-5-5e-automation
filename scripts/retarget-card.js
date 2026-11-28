@@ -29,8 +29,11 @@ export function supportsRetarget(message) {
 const RETARGET_ID="ugmuls-5-5e-automation";
 export function canRetargetCard(message,user=game.user){
  if(message?.type==='attack'&&isRollAdjustmentLocked(message))return false;
- if(message?.type==='usage'&&globalThis.Ugmuls55eAutomationUnifiedSave?.scope(message)&&
-  (globalThis.Ugmuls55eAutomationUnifiedSave?.pending?.(message)||message.getFlag?.(RETARGET_ID,'outcomeEffectsApplied')||message.getFlag?.(RETARGET_ID,'effectUndoHistory')?.length||isRollAdjustmentLocked(message)))return false;
+ if(message?.type==='usage'){
+  if(message.getFlag?.(RETARGET_ID,'buffAutoApplied')===true||message.getFlag?.(RETARGET_ID,'outcomeEffectsApplied')===true||
+   message.getFlag?.(RETARGET_ID,'effectUndoHistory')?.length)return false;
+  if(globalThis.Ugmuls55eAutomationUnifiedSave?.scope(message)&&isRollAdjustmentLocked(message))return false;
+ }
  if(globalThis.Ugmuls55eAutomationInstinctiveCharm?.canRetarget(message,user))return true;
  if(user?.isGM||message?.isOwner&&user?.id===game.user.id)return true;
  if(message?.isContentVisible===false||message?.type!=="usage"||!message.getFlag?.(RETARGET_ID,"epitomeStrideDamage"))return false;
@@ -111,16 +114,26 @@ export function addRetargetButton(message, html) {
     hideRemovedTargetSummaries(message, html);
     if (!game.settings.get("ugmuls-5-5e-automation", "retargetActivityCards")) return;
     const container=html instanceof HTMLElement?html:html?.[0];
-    if(message?.type==='usage'&&message.getAssociatedActivity?.()?.type==='enchant'){
-        // Remove stale controls only from this face, preserving linked roll summaries.
-        for(const button of container?.querySelectorAll?.('[data-rsa-retarget]')??[]){const summary=button.closest?.('.card-summary[data-message-id]');if(summary&&summary!==container&&summary.dataset.messageId!==message.id)continue;const entry=button.closest?.('li');button.remove();if(entry&&!entry.children.length)entry.remove();}
-        return;
-    }
     if(globalThis.Ugmuls55eAutomationLandsAid?.part?.(message)==='usage'){
         for(const summary of container?.querySelectorAll?.('.card-summary[data-message-id]')??[]){const card=game.messages.get(summary.dataset.messageId);if(globalThis.Ugmuls55eAutomationLandsAid?.part?.(card)==='healing')addRetargetButton(card,summary);}
     }
     if(globalThis.Ugmuls55eAutomationLandsAid?.part?.(message)==='damage'){for(const button of container?.querySelectorAll?.('[data-rsa-retarget]')??[])button.remove?.();return;}
-    if (!supportsRetarget(message) || !canRetargetCard(message)) return;
+    if (!supportsRetarget(message) || !canRetargetCard(message)) {
+        if (message?.type === "usage" || message?.type === "attack") {
+            // A reused card face can still contain its old button after an
+            // effect applies. Leave controls for separately grouped rolls alone.
+            for (const button of container?.querySelectorAll?.("[data-rsa-retarget]") ?? []) {
+                const summary = button.closest?.(".card-summary[data-message-id]");
+                const attack = button.closest?.("[data-rsa-attack-id]");
+                if (summary && summary !== container && summary.dataset.messageId !== message.id ||
+                    attack && attack !== container && attack.dataset.rsaAttackId !== message.id) continue;
+                const entry = button.closest?.("li");
+                button.remove();
+                if (entry && !entry.children.length) entry.remove();
+            }
+        }
+        return;
+    }
     if (message.type === "usage" && message.getAssociatedActivity?.()?.type === "attack" &&
         game.settings.get("ugmuls-5-5e-automation","simplifyAttackCards") === true) return;
     const root = html instanceof HTMLElement ? html : html?.[0];
