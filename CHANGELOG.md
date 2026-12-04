@@ -2,7 +2,13 @@
 
 ## Unreleased
 
-- Support the updated Heroes of Faerûn activities and effects for Inspired Eclipse, Lunar Vitality, Blessing of Moonlight, Group Recovery, and Chilling Retribution. Older imported features continue to work.
+- **Forgotten Realms: Heroes of Faerûn 2.1.1 compatibility**
+  - **Inspired Eclipse** resolves the compendium Invisible effect and uses the activity’s start-of-turn expiry.
+  - **Lunar Vitality** finds the free Vibrance of the Full Moon heal on Moon’s Inspiration and respects its level gate.
+  - **Blessing of Moonlight** keeps the concentration-linked dim light on the casting token when the source effect also defines a light radius.
+  - **Group Recovery** uses the updated area distance and applies the built-in Team Tactics effect to the selected allies when they receive the feature’s healing and the Banneret meets the level requirement.
+  - **Chilling Retribution** uses a movement multiplier to set all speeds to zero on a failed save and supports the native end-of-source-next-turn expiry.
+  - Older imported versions of these features remain supported.
 
 - Granted Find Steed spells that use the core system’s steed profiles now summon the matching illustrated Player’s Handbook steeds when the book is installed.
 
