@@ -21,7 +21,13 @@ export function isMirrorImageActivity(activity){return activity?.type==='utility
 
 function automaticBuffEnabled(activity){return hillsTumbleActivity(activity)||isMirrorImageActivity(activity)&&game.settings.get(MODULE_ID,'mirrorImageAutomation')===true||game.settings.get(MODULE_ID,'autoApplyBuffEffects')===true;}
 
-export function teamTacticsActivity(activity){return activity?.type==="heal"&&activity.item?.type==="feat"&&(activity.item.identifier??activity.item.system?.identifier)==="team-tactics"&&activity.id==="prA3XGTjuTOdIxOe";}
+export function teamTacticsActivity(activity){
+    if(activity?.type!=="heal"||activity.item?.type!=="feat")return false;
+    const identifier=activity.item.identifier??activity.item.system?.identifier;
+    if(identifier==="team-tactics")return activity.id==="prA3XGTjuTOdIxOe";
+    return identifier==="group-recovery"&&activity.id==="GKue41K0GkjUEzJk"&&
+        Boolean((activity.applicableEffects??activity.effects)?.length);
+}
 export function healingBuffActivity(activity){if(teamTacticsActivity(activity))return true;const spirit=activity?.item?.getFlag?.(MODULE_ID,'spiritUnleash')??activity?.item?.flags?.[MODULE_ID]?.spiritUnleash;if(activity?.type==='heal'&&activity.item?.name==='Wayfarer Spirit'&&spirit?.effect)return true;return activity?.type==="heal"&&activity.item?.type==="spell"&&["heroism","regenerate"].includes(activity.item.identifier??activity.item.system?.identifier);}
 export function manualBuffChoice(activity) { return globalThis.Ugmuls55eAutomationUmbral?.isActivation?.(activity) || globalThis.Ugmuls55eAutomationRevelation?.isActivation?.(activity) || globalThis.Ugmuls55eAutomationHex?.hexChoiceActivity?.(activity) || globalThis.Ugmuls55eAutomationTactics?.isTacticsChoice?.(activity) || globalThis.Ugmuls55eAutomationPrey?.isPreyChoice?.(activity) || globalThis.Ugmuls55eAutomationEpitome?.epitomeResistanceActivity?.(activity) || ["aura-of-elemental-shielding","aspect-of-the-wilds","superior-hunters-defense"].includes(activity?.item?.identifier ?? activity?.item?.system?.identifier) || /^aura of elemental shielding$/i.test(activity?.item?.name ?? ""); }
 export function eligibleBuffActivity(activity) {

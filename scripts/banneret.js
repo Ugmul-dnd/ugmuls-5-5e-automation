@@ -4,7 +4,7 @@ const active=()=>game.settings.get(ID,"banneretAutomation")===true;
 const resolve=ref=>ref?globalThis.fromUuidSync?.(ref,{strict:false}):null;
 export function banneretActivity(activity){return active()&&activity?.type==="heal"&&activity.item?.type==="feat"&&!!activity.id&&({"group-recovery":"GKue41K0GkjUEzJk","team-tactics":"prA3XGTjuTOdIxOe"})[activity.item.identifier??activity.item.system?.identifier]===activity.id;}
 export function banneretLimit(activity){return Math.max(1,Math.floor(Number(activity.actor?.system?.abilities?.cha?.mod??activity.item?.actor?.system?.abilities?.cha?.mod)||0));}
-export function banneretRange(activity){const size=Number(activity.target?.template?.size);if(Number.isFinite(size)&&size>0)return size;const actor=activity.actor??activity.item?.actor;return values(actor?.items).some(item=>(item.identifier??item.system?.identifier)==="inspiring-commander")?60:30;}
+export function banneretRange(activity){const template=activity.target?.template,size=Number(template?.size);if(Number.isFinite(size)&&size>0)return template.units==="m"?size/0.3048:size;const actor=activity.actor??activity.item?.actor;return values(actor?.items).some(item=>(item.identifier??item.system?.identifier)==="inspiring-commander")?60:30;}
 export function banneretCandidates(activity,source,regions=[]){
  source=doc(source);if(!source?.actor)return [];
  return values(globalThis.canvas?.tokens?.placeables).filter(token=>{
@@ -14,7 +14,7 @@ export function banneretCandidates(activity,source,regions=[]){
   if(!source.object?.center||!token.center)return false;
   const units=String(source.parent?.grid?.units??canvas.scene?.grid?.units??"ft").toLowerCase(),range=banneretRange(activity)*(/^(m|meters?|metres?)$/.test(units)?0.3048:1);
   const distance=canvas.grid.measurePath([source.object.center,token.center]).distance;
-  return Number.isFinite(distance)&&distance<=range;
+  return Number.isFinite(distance)&&distance<=range+1e-7;
  });
 }
 export function validateBanneretTargets(activity,source,targets,regions=[]){

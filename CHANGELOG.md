@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Support the updated Heroes of Faerûn activities and effects for Inspired Eclipse, Lunar Vitality, Blessing of Moonlight, Group Recovery, and Chilling Retribution. Older imported features continue to work.
+
+- Granted Find Steed spells that use the core system’s steed profiles now summon the matching illustrated Player’s Handbook steeds when the book is installed.
+
+- Preselect the Eldritch Cannon as a recipient when its Protector activity opens target confirmation, including on copies configured without an area template.
+
 ## v1.3.0 — Custom Reaction Triggers (2026-11-28)
 
 - Manage built-in reaction pauses in the searchable **Reaction Triggers** table. Open it from the compendium directory or module options and enable or disable pauses individually or in bulk.

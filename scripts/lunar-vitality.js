@@ -17,11 +17,18 @@ export function lunarConsumptionActivity(feature,pool){
  const item=feature.clone({['system.activities.'+(source.id??source._id)+'.consumption.targets']:bound},{keepId:true});
  return item.system.activities.get(source.id??source._id);
 }
-function formula(actor,feature,free=false){const a=free?values(feature?.system?.activities).find(a=>a.name==='Vibrance of the Full Moon'):profile(feature),expression=a?.healing?.custom?.enabled?a.healing.custom.formula:a?.healing?.formula??(a?.healing?.number&&a?.healing?.denomination?`${a.healing.number}d${a.healing.denomination}${a.healing.bonus?'+'+a.healing.bonus:''}`:null);if(!expression)throw Error('Lunar Vitality is missing its native healing formula.');return CONFIG.Dice.BasicRoll.replaceFormulaData(expression,actor.getRollData?.()??{},{missing:0});}
+function formula(actor,a){const expression=a?.healing?.custom?.enabled?a.healing.custom.formula:a?.healing?.formula??(a?.healing?.number&&a?.healing?.denomination?`${a.healing.number}d${a.healing.denomination}${a.healing.bonus?'+'+a.healing.bonus:''}`:null);if(!expression)throw Error('Lunar Vitality is missing its native healing formula.');return CONFIG.Dice.BasicRoll.replaceFormulaData(expression,actor.getRollData?.()??{},{missing:0});}
 export function captureLunarCast(activity,_usage,message){
  const actor=activity.actor??activity.item?.actor,feature=lunarFeature(actor),pool=resource(actor);if(!enabled()||activity.item?.type!=='spell'||!feature||!pool)return;
- let die;try{die=formula(actor,feature);}catch(error){ui.notifications.warn(error.message);return;}
- message.data??={};message.data.flags??={};message.data.flags[ID]={...message.data.flags[ID],lunarVitalityCast:{actor:actor.uuid,feature:feature.uuid,resource:pool.uuid,formula:die,...(eventideFeature(actor)?{eventide:eventideFeature(actor).uuid,freeFormula:formula(actor,eventideFeature(actor),true)}:{})}};
+ let die;try{die=formula(actor,profile(feature));}catch(error){ui.notifications.warn(error.message);return;}
+ const eventide=eventideFeature(actor);
+ const vibrance=eventide&&[feature,eventide].flatMap(item=>values(item.system?.activities))
+  .find(a=>a.type==='heal'&&((a.id??a._id)==='tj9Nc9indTq8N6EW'||a.name==='Vibrance of the Full Moon')&&
+   (a.relevantLevel===undefined||((a.visibility?.level?.min??-Infinity)<=a.relevantLevel&&
+   a.relevantLevel<=(a.visibility?.level?.max??Infinity))));
+ let freeFormula;
+ if(vibrance)try{freeFormula=formula(actor,vibrance);}catch(error){ui.notifications.warn(error.message);}
+ message.data??={};message.data.flags??={};message.data.flags[ID]={...message.data.flags[ID],lunarVitalityCast:{actor:actor.uuid,feature:feature.uuid,resource:pool.uuid,formula:die,...(freeFormula?{eventide:eventide.uuid,freeFormula}:{})}};
 }
 function recorded(app,c){const card=globalThis.Ugmuls55eAutomationPendingDamage?.pendingCard?.(app);return values(card?.system?.targets??app.message?.data?.system?.targets??c.cast?.system?.targets);}
 const recipientActor=doc=>doc?.actor??(doc?.system?.attributes?.hp?doc:null);

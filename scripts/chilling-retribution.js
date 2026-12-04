@@ -21,8 +21,10 @@ export function chillingCandidates(card,user=game.user){
 export function buildChilling(feature,activity,actor,applied=stamp()){
  const data=feature.toObject(),id=activity.id,use=data.system.activities[id];if(!use)throw Error("Chilling Retribution is missing its native saving throw.");
  const effect=(data.effects??[]).find(e=>e._id==="U3V3MzH7eQlECOab")??(data.effects??[]).find(e=>values(e.statuses).includes("stunned"));if(!effect)throw Error("Chilling Retribution is missing its Stunned effect.");
- Object.assign(effect,{name:"Chilling Retribution — Stunned",disabled:false,transfer:false,origin:actor.uuid,start:null,statuses:[...new Set([...values(effect.statuses),"stunned"])],duration:{value:applied?null:6,units:"seconds",expiry:null,expired:false}});
- effect.system={...effect.system,changes:[...(effect.system?.changes??[]).filter(c=>!c.key?.startsWith("system.attributes.movement.")),...["walk","fly","swim","climb","burrow"].map(mode=>({key:"system.attributes.movement."+mode,type:"override",value:"0"}))],origin:{actor:actor.uuid,item:feature.uuid}};
+ Object.assign(effect,{name:"Chilling Retribution — Stunned",disabled:false,transfer:false,origin:actor.uuid,start:null,statuses:[...new Set([...values(effect.statuses),"stunned"])],duration:{value:applied?null:6,units:"seconds",expiry:applied?"sourceEnd":null,expired:false}});
+ const changes=values(effect.system?.changes),movement="system.attributes.movement.";
+ const speed=changes.find(c=>c.key===movement+"multiplier")??{key:movement+"multiplier",type:"override",value:"0"};
+ effect.system={...effect.system,changes:[...changes.filter(c=>!c.key?.startsWith(movement)),speed],origin:{actor:actor.uuid,item:feature.uuid}};
  effect.flags={...effect.flags,dnd5e:{...effect.flags?.dnd5e,isTemporary:true},[ID]:{...effect.flags?.[ID],chillingStun:{caster:actor.uuid,applied}}};
  data.effects=[effect];data.system.activities={[id]:use};data.flags??={};data.flags.dnd5e={...data.flags.dnd5e,riders:{activity:[],effect:[],item:[]}};
  use.activation={type:"special",override:true};use.consumption={targets:[],spellSlot:false,scaling:{allowed:false}};use.duration={units:"inst",override:true,concentration:false};use.range={units:"any",override:true};use.target={override:true,prompt:false,template:{type:""},affects:{type:"creature",count:"1",choice:false}};use.damage={parts:[],onSave:"none"};use.effects=[{_id:effect._id,onSave:false}];use.appliedEffects=[effect._id];

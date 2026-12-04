@@ -21,7 +21,7 @@ const moonbeam=item=>item?.type==='spell'&&((item.identifier??item.system?.ident
 export const moonlightEligible=activity=>enabled()&&moonbeam(activity?.item)&&!!moonlightFeature(activity.actor??activity.item.actor);
 export async function syncMoonlightRecovery(feature){
  if(!authority()||!enabled()||!feature?.actor||moonlightFeature(feature.actor)?.uuid!==feature.uuid||values(feature.system.uses?.recovery).length)return;
- // The source item has a one-use pool but omits its stated Long Rest recovery.
+ // Older imported copies can still omit the stated Long Rest recovery.
  await feature.update({'system.uses.recovery':[{period:'lr',type:'recoverAll'}]});
 }
 const profile=feature=>values(feature?.system?.activities).find(a=>a.type==='heal'&&a.name==='Moonlight Healing');
@@ -84,6 +84,9 @@ export async function activateMoonlight(cast,user=game.user){
  const native=values(feature.effects).find(e=>e.name==='Blessed by Moonlight');if(!native)throw Error('Blessing of Moonlight is missing its native Blessed by Moonlight effect.');
  const data=native.toObject();delete data._id;delete data.start;data.disabled=false;data.transfer=false;data.start=CONFIG.ActiveEffect.documentClass.getEffectStart();
  data.duration={value:null,units:'seconds',expiry:null,expired:false};data.system={...data.system,origin:{actor:actor.uuid,item:feature.uuid,activity:cast.getAssociatedActivity?.()?.uuid,effect:root.uuid,message:cast.uuid}};
+ // The cast's light belongs to the casting token. The shared light workflow
+ // combines it with existing light and restores the token's radius on expiry.
+ if(data.system.changes)data.system.changes=data.system.changes.filter(change=>change.key!=='token.light.dim');
  data.flags={...data.flags,dnd5e:{...data.flags?.dnd5e,dependentOn:root.uuid},[ID]:{...data.flags?.[ID],blessingMoonlight:{...meta,cast:cast.id,concentration:root.uuid,dim:5}}};
  const effect=(await actor.createEmbeddedDocuments('ActiveEffect',[data]))[0];if(!effect)throw Error('Blessed by Moonlight could not be applied.');
  try{await cast.update({['flags.'+ID+'.blessingMoonlightActivated']:effect.uuid,['flags.'+ID+'.effectUndoHistory']:[...values(flag(cast,'effectUndoHistory')),{id:foundry.utils.randomID(),effectUuid:effect.uuid,sourceMessage:cast.uuid,before:null}]});}catch(error){await effect.delete();throw error;}

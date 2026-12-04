@@ -55,6 +55,7 @@
     "scripts/regal-presence.js",
     "scripts/storm-damage.js",
     "scripts/flaming-sphere.js",
+    "scripts/find-steed.js",
     "scripts/monster-auras.js",
     "scripts/guardian-of-faith.js",
     "scripts/spell-escapes.js",

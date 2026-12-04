@@ -5,6 +5,11 @@ const DIAGNOSTIC_REVISION = "2026-10-08-confirmation-3";
 const handled = new Set();
 const pendingCards = new Set();
 
+function isCannonProtector(activity) {
+    // Protector shares Flame Thrower's item identifier in the official pack.
+    return activity?.id === "dt3ZpR5wkuHLntDu" && activity.type === "heal" && activity.item?.type === "feat";
+}
+
 export function excludesIntimidatingCaster(activity,token){
  const actor=activity?.actor??activity?.item?.actor;
  return (activity?.item?.identifier??activity?.item?.system?.identifier)==="intimidating-presence"&&activity.id==="ZRHT8mOlea6T8XpP"&&!!actor?.uuid&&(token?.document??token)?.actor?.uuid===actor.uuid;
@@ -51,7 +56,8 @@ export function allowsAutomaticTarget(token, caster, mode) {
 
 export function excludesMonsterAreaSource(activity) {
     const item=activity?.item;
-    return Boolean(activity?.target?.template?.type && ((activity.actor??item?.actor)?.type==="npc" || item?.system?.type?.value==="monster"));
+    return Boolean(activity?.target?.template?.type && !isCannonProtector(activity) &&
+        ((activity.actor??item?.actor)?.type==="npc" || item?.system?.type?.value==="monster"));
 }
 
 export function collectAreaTargets(tokens, regions, caster, mode, healing=false, excludeCaster=false) {
@@ -83,7 +89,7 @@ export class TargetConfirmation extends foundry.applications.api.ApplicationV2 {
     }
     get isTwinned(){return this.metamagicSelection.slots?.includes("twinned")===true;}
     get isEnhancedNecromancy(){return globalThis.Ugmuls55eAutomationReaper?.needsTargets(this.activityForMetamagic())===true;}
-    get canChooseTargets(){return this.isEnhancedNecromancy||this.isTwinned||globalThis.Ugmuls55eAutomationEmpoweredTransmutation?.needsTargets(this.activityForMetamagic())===true||this.activityForMetamagic()?.target?.affects?.choice===true;}
+    get canChooseTargets(){return this.isEnhancedNecromancy||this.isTwinned||isCannonProtector(this.activityForMetamagic())||globalThis.Ugmuls55eAutomationEmpoweredTransmutation?.needsTargets(this.activityForMetamagic())===true||this.activityForMetamagic()?.target?.affects?.choice===true;}
     async _renderHTML() {
         const escape = foundry.utils.escapeHTML;
         const targets = this.eligibleTargets(),editable=this.canChooseTargets;
@@ -235,6 +241,7 @@ export class TargetConfirmation extends foundry.applications.api.ApplicationV2 {
 }
 
 export function requiresTargetConfirmation(activity) {
+    if(isCannonProtector(activity))return true;
     if(globalThis.Ugmuls55eAutomationReaper?.needsTargets(activity))return true;
     if(globalThis.Ugmuls55eAutomationEmpoweredTransmutation?.needsTargets(activity))return true;
     if(globalThis.Ugmuls55eAutomationSculpt?.eligible(activity))return true;
@@ -304,7 +311,16 @@ export async function confirmCastTargets(activity, usage, results) {
     const caster = initialRegionSaves&&regions.length ? await resolveRegionCaster(regions[0],activity.item)
         : origin ? await fromUuid(origin) : activity.getUsageToken?.();
     const mode = automaticTargetMode(activity, config??getRegionSpellTable()?.[activity.item.name]);
-    const targets = results.templates?.length?collectAreaTargets(canvas.tokens.placeables.map(token => token.document), results.templates, caster?.document ?? caster, mode,activity.type==="heal",excludesMonsterAreaSource(activity)):Array.from(game.user.targets,token=>token.document??token);
+    const protector = isCannonProtector(activity);
+    const targets = regions.length ? collectAreaTargets(canvas.tokens.placeables.map(token => token.document),
+        regions, caster?.document ?? caster, mode, activity.type === "heal", excludesMonsterAreaSource(activity))
+        : Array.from(game.user.targets, token => token.document ?? token);
+    if (protector) {
+        const usageToken = caster ?? activity.getUsageToken?.();
+        const cannon = usageToken?.document ?? usageToken;
+        if (cannon?.uuid && isEligibleHealingTarget(cannon) && !targets.some(token => token.uuid === cannon.uuid))
+            targets.unshift(cannon);
+    }
     if(!requiresTargetConfirmation(activity)) {
         canvas.tokens.setTargets(targets.map(token=>token.id));
         await finishConfirmedCast(activity,message,targets.map(describeTarget),regions);

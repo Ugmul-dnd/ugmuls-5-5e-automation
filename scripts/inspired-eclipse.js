@@ -15,7 +15,7 @@ export function registerEclipseMovement(){
  // without counting this jump against distance or cost for the turn.
  actions[MOVE]={...actions.blink,label:'Inspired Eclipse',teleport:true,measure:false,canSelect:()=>false,getCostFunction:()=>()=>0};
 }
-const native=f=>values(f?.system?.activities).find(a=>(a.id??a._id)==='BDvndpGS01CsGOUP'||a.name==='Inspired Eclipse'||a.name==='Shadow of the New Moon');
+const native=f=>{const activities=values(f?.system?.activities);return activities.find(a=>(a.id??a._id)==='BDvndpGS01CsGOUP'||a.name==='Inspired Eclipse')??activities.find(a=>a.name==='Shadow of the New Moon');};
 const inspired=activity=>activity?.type==='utility'&&activity.activation?.type==='bonus'&&(key(activity.item)==='bardic-inspiration'||activity.item?.name==='Bardic Inspiration');
 const paid=(card,id)=>values(card?.system?.deltas?.item?.[id]).some(d=>d.keyPath==='system.uses.spent'&&d.delta>0);
 const eclipseEffects=actor=>values(actor?.effects).filter(e=>live(e)&&flag(e,'inspiredEclipse'));
@@ -96,8 +96,15 @@ export function eclipseOperation(operation,payload,user=game.user){return enqueu
  }
  const card=game.messages.get(payload.card),c=eclipseContext(card,user,{teleport:operation==='teleport',recipient:payload.recipient});if(!c||!['activate','teleport'].includes(operation))throw Error('Inspired Eclipse is no longer available for this Bardic Inspiration.');
  if(operation==='activate'){
-  const profile=native(c.feature),source=values(c.feature.effects).find(e=>values(e.statuses).includes('invisible')&&values(profile.effects).some(p=>(p._id??p.id)===(e.id??e._id)));if(!source)throw Error('Inspired Eclipse is missing its native Invisible effect.');
-  const data=source.toObject();delete data._id;delete data.start;data.name='Inspired Eclipse';data.disabled=false;data.transfer=false;data.origin=c.feature.uuid;data.start=CONFIG.ActiveEffect.documentClass.getEffectStart();data.system={...data.system,origin:{actor:c.sourceActor.uuid,item:c.feature.uuid,activity:profile.uuid,message:card.uuid}};if(c.recipient)data.duration={value:null,units:'seconds',expiry:'targetStart',expired:false};data.flags={...data.flags,[ID]:{...data.flags?.[ID],inspiredEclipse:{card:card.id,request:c.s.request,token:c.token.uuid}}};
+  const profile=native(c.feature);
+  const effects=profile.getApplicableEffects?await profile.getApplicableEffects():values(c.feature.effects)
+   .filter(e=>values(profile.effects).some(p=>(p._id??p.id)===(e.id??e._id)));
+  const source=values(effects).find(e=>values(e.statuses).includes('invisible'));if(!source)throw Error('Inspired Eclipse is missing its native Invisible effect.');
+  const data=source.toObject();delete data._id;delete data.start;data.name='Inspired Eclipse';data.disabled=false;data.transfer=false;data.origin=c.feature.uuid;data.start=CONFIG.ActiveEffect.documentClass.getEffectStart();data.system={...data.system,origin:{actor:c.sourceActor.uuid,item:c.feature.uuid,activity:profile.uuid,message:card.uuid}};
+  const duration=profile.getAppliedEffectChanges?.(source,{chatMessage:card,target:c.actor})?.duration;
+  if(duration)data.duration={...data.duration,...duration};
+  if(c.recipient||profile.duration?.expiry==='targetStart'||profile.duration?.expiry==='sourceStart')data.duration={value:null,units:'seconds',expiry:'targetStart',expired:false};
+  data.flags={...data.flags,[ID]:{...data.flags?.[ID],inspiredEclipse:{card:card.id,request:c.s.request,token:c.token.uuid}}};
   const effect=(await c.actor.createEmbeddedDocuments('ActiveEffect',[data]))[0];if(!effect)throw Error('Inspired Eclipse invisibility could not be applied.');
   try{await card.update({...useUpdate(c,{effect:effect.uuid,request:c.s.request}),['flags.'+ID+'.effectUndoHistory']:[...values(flag(card,'effectUndoHistory')),{id:foundry.utils.randomID(),effectUuid:effect.uuid,sourceMessage:card.uuid,before:null}]});}catch(error){await effect.delete();throw error;}
   globalThis.Ugmuls55eAutomationChatRefresh?.card(card);return {card:card.id};
