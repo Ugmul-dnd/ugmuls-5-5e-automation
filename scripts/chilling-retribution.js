@@ -20,6 +20,7 @@ export function chillingCandidates(card,user=game.user){
 }
 export function buildChilling(feature,activity,actor,applied=stamp()){
  const data=feature.toObject(),id=activity.id,use=data.system.activities[id];if(!use)throw Error("Chilling Retribution is missing its native saving throw.");
+ use.img=feature.img??use.img;
  const effect=(data.effects??[]).find(e=>e._id==="U3V3MzH7eQlECOab")??(data.effects??[]).find(e=>values(e.statuses).includes("stunned"));if(!effect)throw Error("Chilling Retribution is missing its Stunned effect.");
  Object.assign(effect,{name:"Chilling Retribution — Stunned",disabled:false,transfer:false,origin:actor.uuid,start:null,statuses:[...new Set([...values(effect.statuses),"stunned"])],duration:{value:applied?null:6,units:"seconds",expiry:applied?"sourceEnd":null,expired:false}});
  const changes=values(effect.system?.changes),movement="system.attributes.movement.";
@@ -60,7 +61,7 @@ export function renderChilling(message,html){
  const entries=[{card:message,node:root},...values(root.querySelectorAll(".card-summary[data-message-id]")).map(node=>({card:game.messages.get(node.dataset.messageId),node})).filter(e=>e.card&&!e.node.hidden)];
  for(const {card,node} of entries){node.querySelectorAll(":scope > .rsa-chilling-actions").forEach(e=>e.remove());if(card.isContentVisible===false)continue;
   const candidates=chillingCandidates(card);if(!candidates.length)continue;const controls=document.createElement("div");controls.className="rsa-attack-actions rsa-chilling-actions";
-  for(const entry of candidates){const button=document.createElement("button");button.type="button";button.textContent="Chilling Retribution — "+entry.actor.name;button.dataset.rsaReactionIcon=entry.activity.img??entry.feature.img??"icons/svg/d20.svg";button.dataset.tooltip="Spend a Reaction and one use. Attacker makes a Wisdom save; failure causes Stunned and Speed 0 until the end of your next turn. Incoming damage is unchanged.";button.addEventListener("click",event=>{event.preventDefault();event.stopPropagation();button.disabled=true;requestChilling(card,entry).catch(report);});controls.append(button);}node.append(controls);
+ for(const entry of candidates){const button=document.createElement("button");button.type="button";button.textContent="Chilling Retribution — "+entry.actor.name;button.dataset.rsaReactionIcon=entry.feature.img??entry.activity.img??"icons/svg/d20.svg";button.dataset.tooltip="Spend a Reaction and one use. Attacker makes a Wisdom save; failure causes Stunned and Speed 0 until the end of your next turn. Incoming damage is unchanged.";button.addEventListener("click",event=>{event.preventDefault();event.stopPropagation();button.disabled=true;requestChilling(card,entry).catch(report);});controls.append(button);}node.append(controls);
  }
 }
 function report(error){console.error("Chilling Retribution",error);ui.notifications.error(error.message);}
