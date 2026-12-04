@@ -12,9 +12,9 @@ Most features rely on the spells, class features, activities, chat cards, names,
 
 Some features may work with content from **D&D Beyond Importer**, but imported content has **not been tested**. Imported or homebrew items may need their names, activities, damage formulas, or effects adjusted to match the expected setup. This module does not include the official book content.
 
-## Version 1.3.0
+## Version 1.3.1
 
-Manage built-in reaction pauses and add custom reaction shortcuts from the Reaction Triggers table. This update also reconnects revised Player’s Handbook spells and Cunning Strike effects. See the [1.3.0 release notes](RELEASE-NOTES-1.3.0.md) for details.
+This patch aligns automation with Heroes of Faerûn 2.1.1 and uses the illustrated Player’s Handbook steed profiles for granted Find Steed spells when the book is installed. See the [1.3.1 release notes](RELEASE-NOTES-1.3.1.md) for details.
 
 ## Version 1.2.1
 

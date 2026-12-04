@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v1.3.1 — Sourcebook Compatibility (2026-12-04)
+
 - **Forgotten Realms: Heroes of Faerûn 2.1.1 compatibility**
   - **Inspired Eclipse** resolves the compendium Invisible effect and uses the activity’s start-of-turn expiry.
   - **Lunar Vitality** finds the free Vibrance of the Full Moon heal on Moon’s Inspiration and respects its level gate.
